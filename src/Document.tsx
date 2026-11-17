@@ -17,7 +17,7 @@ export default function Document(props: ParentProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
         <link rel="icon" href="/favicon.ico" />
-        <title>Área de Membros</title>
+        <title>Scale Legacy</title>
         <script src="/theme-init.js" />
         <HydrationScript />
       </head>

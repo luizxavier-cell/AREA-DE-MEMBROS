@@ -17,6 +17,6 @@ export default {
     SESSION_SECRET: v.pipe(v.string(), v.minLength(32)),
   },
   client: {
-    VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), 'Área de Membros'),
+    VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), 'Scale Legacy'),
   },
 };

@@ -60,12 +60,12 @@ export const Shell: Story = {
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" href="#" tooltip="Área de Membros">
+              <SidebarMenuButton size="lg" href="#" tooltip="Scale Legacy">
                 <span class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <Icon icon={GraduationCap} />
                 </span>
                 <span class="grid flex-1 text-left text-sm leading-tight">
-                  <span class="truncate font-semibold">Área de Membros</span>
+                  <span class="truncate font-semibold">Scale Legacy</span>
                   <span class="truncate text-xs text-muted-foreground">com Marina Duarte</span>
                 </span>
               </SidebarMenuButton>
