@@ -77,7 +77,7 @@ export const EntrarComSucesso: Story = {
     const canvas = within(canvasElement);
     await signInWith(canvas, 'senha-correta');
     await expect(
-      await canvas.findByRole('button', { name: 'Menu da conta' }, WAIT),
+      await canvas.findByRole('button', { name: /menu da conta/i }, WAIT),
     ).toBeInTheDocument();
   },
 };

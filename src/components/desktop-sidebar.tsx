@@ -127,7 +127,9 @@ function SidebarProfile() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Menu da conta" class={row}>
+      {/* The name starts with the visible text, so voice control finds the
+          button by what it shows (WCAG 2.5.3, label in name). */}
+      <DropdownMenuTrigger aria-label={`${member().name}, menu da conta`} class={row}>
         <Avatar
           name={member().name}
           src={member().avatarUrl}

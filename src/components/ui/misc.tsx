@@ -42,7 +42,14 @@ type AvatarProps = {
   fallbackClass?: string;
 };
 
-/** shadcn/ui Avatar: the image when there is one, initials otherwise. */
+/**
+ * shadcn/ui Avatar: the image when there is one, initials otherwise.
+ *
+ * CSS draws the initials (`content: attr(data-initials)`), not a text node:
+ * they are part of the picture, so they never join the visible text of a
+ * button or link around the avatar, which has to be part of its accessible
+ * name (WCAG 2.5.3, label in name).
+ */
 export function Avatar(props: AvatarProps) {
   return (
     <span
@@ -54,14 +61,13 @@ export function Avatar(props: AvatarProps) {
         fallback={
           <span
             data-slot="avatar-fallback"
+            data-initials={initials(props.name)}
             aria-hidden="true"
             class={cn(
-              'flex size-full items-center justify-center rounded-full bg-muted text-xs font-medium',
+              'flex size-full items-center justify-center rounded-full bg-muted text-xs font-medium before:content-[attr(data-initials)]',
               props.fallbackClass,
             )}
-          >
-            {initials(props.name)}
-          </span>
+          />
         }
       >
         {(src) => <img class="aspect-square size-full object-cover" src={src()} alt={props.name} />}
