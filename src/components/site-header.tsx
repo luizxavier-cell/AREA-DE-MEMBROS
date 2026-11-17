@@ -33,15 +33,15 @@ import {
 import { Icon } from './ui/icon';
 import { Avatar } from './ui/misc';
 
-/**
- * The main sections: the desktop sidebar's links and the phone's tabs. Chat is
- * a tab only; wider screens reach it through the ChatBubble.
- */
+/** Link state saying the chat was opened from inside the platform, so back can go back. */
+const CHAT_LINK_STATE = JSON.stringify({ fromApp: true });
+
+/** The main sections: the desktop sidebar's links and the phone's tabs. */
 export const navLinks = () => [
   { label: 'Início', href: String(paths()), icon: House },
   { label: 'Meus cursos', href: String(paths.cursos()), icon: BookOpen },
   { label: 'Ajuda', href: String(paths.ajuda()), icon: CircleQuestionMark },
-  { label: 'Chat', href: String(paths.chat()), icon: MessageCircle, phoneOnly: true },
+  { label: 'Chat', href: String(paths.chat()), icon: MessageCircle, linkState: CHAT_LINK_STATE },
 ];
 
 const iconButton = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-9 rounded-full');

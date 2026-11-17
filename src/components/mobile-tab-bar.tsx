@@ -1,7 +1,6 @@
 import { useLinkState, useLocation } from '@solidjs/router';
 import { For, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 
-import { CHAT_LINK_STATE } from './chat-bubble';
 import { navLinks } from './site-header';
 import { Icon } from './ui/icon';
 
@@ -100,7 +99,7 @@ export function MobileTabBar() {
                 <li>
                   <a
                     href={tab.href}
-                    state={tab.phoneOnly ? CHAT_LINK_STATE : undefined}
+                    state={tab.linkState}
                     noscroll={compact() && !tab.state.current() ? '' : undefined}
                     data-selected={selected() === index() ? '' : undefined}
                     onClick={() => {

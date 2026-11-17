@@ -54,10 +54,11 @@ export function DesktopSidebar() {
 
       <div class="my-auto flex flex-col gap-1">
         <nav aria-label="Principal" class="flex flex-col gap-1">
-          <For each={navLinks().filter((link) => !link.phoneOnly)}>
+          <For each={navLinks()}>
             {(link) => (
               <a
                 href={link.href}
+                state={link.linkState}
                 class={`${row} data-active:font-semibold data-active:text-foreground data-active:[&_svg]:stroke-[2.5]`}
               >
                 <Icon icon={link.icon} class={icon} />

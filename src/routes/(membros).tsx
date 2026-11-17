@@ -1,7 +1,6 @@
 import { useLocation, type RouteDefinition } from '@solidjs/router';
 import { Loading, type ParentProps } from 'solid-js';
 
-import { ChatBubble } from '../components/chat-bubble';
 import { DesktopSidebar } from '../components/desktop-sidebar';
 import { MobileTabBar } from '../components/mobile-tab-bar';
 import { PageSkeleton } from '../components/page-skeleton';
@@ -36,7 +35,7 @@ export default function MembersLayout(props: ParentProps) {
       <main
         class={[
           'flex flex-1 flex-col',
-          { 'pb-[calc(env(safe-area-inset-bottom)+7rem)] md:pb-24': !inChat() },
+          { 'pb-[calc(env(safe-area-inset-bottom)+7rem)] md:pb-16': !inChat() },
         ]}
       >
         <Loading fallback={<PageSkeleton />}>{props.children}</Loading>
@@ -44,7 +43,6 @@ export default function MembersLayout(props: ParentProps) {
       <div class={['contents', { hidden: inChat() }]}>
         <MobileTabBar />
       </div>
-      <ChatBubble />
     </div>
   );
 }
