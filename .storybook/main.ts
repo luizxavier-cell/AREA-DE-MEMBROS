@@ -1,11 +1,20 @@
 import type { StorybookConfig } from 'storybook-solidjs-vite';
 
-// Storybook 10 + storybook-solidjs-vite (picks its Solid 2 renderer from the
+// Storybook 11 + storybook-solidjs-vite (picks its Solid 2 renderer from the
 // installed solid-js). Stories live next to their components.
 const config: StorybookConfig = {
   framework: 'storybook-solidjs-vite',
   stories: ['../src/**/*.stories.@(ts|tsx)'],
-  addons: ['@storybook/addon-docs', '@storybook/addon-a11y'],
+  addons: [
+    '@storybook/addon-docs',
+    '@storybook/addon-a11y',
+    // Runs every story as a browser test; the Vitest project is in the root
+    // vite.config.ts.
+    '@storybook/addon-vitest',
+    // Serves the agent tools (docs, stories, test, review) over MCP at
+    // http://localhost:6006/mcp while the dev server runs.
+    '@storybook/addon-mcp',
+  ],
   core: {
     builder: {
       name: '@storybook/builder-vite',

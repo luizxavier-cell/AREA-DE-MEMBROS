@@ -99,3 +99,47 @@ Also:
   in the repository.
 
 <!-- END solid-2.0-primer -->
+
+## Storybook
+
+For every change to how the UI looks (you create, change, or delete a
+component, story, style, theme, or design token), follow these steps in
+order. Each step has a Storybook skill. First run the skills of all the
+steps, before you edit any file: each in a command of its own, from the
+project root, and read its whole output, without `head` or `tail`. Then
+follow each skill at its step.
+
+1. `pnpm exec storybook skills component-docs`: look up the components to
+   reuse, with their props and usage examples, before you edit any file.
+   Also when the user asks about a component's props, API, or usage.
+2. `pnpm exec storybook skills write-stories`: every component you create
+   or change gets stories.
+3. `pnpm exec storybook skills test-stories`: run the story tests after
+   every change, the way this skill says, never with a `package.json` test
+   script, and fix what fails. Also when the user asks to run or fix story
+   tests.
+4. `pnpm exec storybook skills ui-review`: publish a review that shows the
+   user what changed, as your last step. Also when the user asks to see
+   components or stories.
+
+Notes for this project:
+
+- The skills print `npx storybook …`; run those commands as
+  `pnpm exec storybook …`.
+- Storybook's installer leaves Solid projects out, so its agent skills are
+  not installed here and it does not maintain this section: the commands
+  above are the entry point. Update this section by hand after a Storybook
+  upgrade (compare with what `storybook skills --help` lists).
+- When port 6006 belongs to another project's Storybook, `pnpm storybook`
+  asks for another port and, without a terminal, aborts. Start this one
+  with `pnpm storybook -p 6007`; `storybook tools` finds it by project,
+  not by port.
+- With the dev server running, `test run` uses its long-lived Vitest. After
+  edits it can fail whole story files with "Failed to import test file
+  …/setup-file.js" ("Vitest failed to find the runner"), which is not a
+  test failure: restart the dev server and run again.
+- `@storybook/addon-mcp` serves the same tools over MCP at `/mcp` of the
+  running dev server. When they are connected as MCP tools, run each skill
+  with `--mcp` so it names those tools instead of CLI commands.
+- Stories are Solid 2 code: the rules at the top of this file apply to
+  them too.

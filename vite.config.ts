@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+import { playwright } from '@vitest/browser-playwright';
 import { fileRoutes } from 'filesystem-routing/vite';
 import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
@@ -58,9 +60,10 @@ export default defineConfig({
   test: {
     globals: false,
     setupFiles: ['./vitest-setup.ts'],
-    // Two projects because they need different halves of the framework:
+    // Separate projects because they need different halves of the framework:
     // component tests run in a DOM against the browser build, server-runtime
-    // tests (the session suite) run in node against the real server build.
+    // tests (the session suite) run in node against the real server build,
+    // and every story runs as a browser test.
     projects: [
       {
         extends: true,
@@ -88,6 +91,27 @@ export default defineConfig({
               ),
             },
           ],
+        },
+      },
+      {
+        // @storybook/addon-vitest: each story renders in headless Chromium and
+        // runs its play function and a11y checks. It extends Storybook's own
+        // Vite config (the client compile, no start mode), not this one, and
+        // it has to live here: the addon looks for its project in the
+        // vite.config at the package root. Agents run it with
+        // `storybook tools test run` (see AGENTS.md).
+        extends: './.storybook/vite.config.ts',
+        plugins: [
+          storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) }),
+        ],
+        test: {
+          name: 'storybook',
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: 'chromium' }],
+          },
         },
       },
     ],
