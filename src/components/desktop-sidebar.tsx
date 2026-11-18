@@ -39,6 +39,7 @@ export function DesktopSidebar() {
 
   return (
     <aside
+      aria-label="Barra lateral"
       data-docked={scrolled() ? undefined : ''}
       class="desktop-rail fixed inset-y-0 left-0 z-40 hidden flex-col bg-background px-3 py-4 md:flex"
     >
