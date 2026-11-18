@@ -68,15 +68,18 @@ export function SiteHeader() {
       data-scrolled={scrolled() ? '' : undefined}
       class="sticky top-0 z-40 bg-linear-to-b md:hidden from-background/80 via-background/35 to-transparent transition-[background-color,box-shadow] duration-300 data-scrolled:bg-background/95 data-scrolled:shadow-sm data-scrolled:backdrop-blur supports-backdrop-filter:data-scrolled:bg-background/80"
     >
-      <div class="flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-12">
+      <div class="group/bar flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-12">
         <a
           href={String(paths())}
-          class="mr-4 flex shrink-0 items-center gap-2.5 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          class="mr-2 flex min-w-0 items-center gap-2.5 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <span class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Icon icon={GraduationCap} class="size-4.5" />
           </span>
-          <span class="max-sm:sr-only">{platform.name}</span>
+          {/* On phones the open search needs the room: the name steps aside, still read aloud. */}
+          <span class="truncate max-sm:group-has-[#busca-global:is(:focus,:not(:placeholder-shown))]/bar:sr-only">
+            {platform.name}
+          </span>
         </a>
         <div class="ml-auto flex items-center gap-1">
           <SearchBox />

@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from 'storybook-solidjs-vite';
+import { expect, waitFor } from 'storybook/test';
 
 import { seedProgress } from '../lib/api';
+import { platform } from '../lib/config';
 import { Screen } from './screen';
 
 // Full screens of the members area, rendered by the real app at each URL.
@@ -74,4 +76,24 @@ export const InicioCelular: Story = {
   name: 'Início — celular',
   args: { url: '/' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
+};
+
+// The open search needs the bar's room: the platform name steps aside while
+// the field holds text, but the home link keeps it as its accessible name.
+export const InicioCelularBuscando: Story = {
+  name: 'Início — celular, buscando',
+  args: { url: '/' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  play: async ({ canvas, userEvent }) => {
+    const brand = await canvas.findByText(platform.name, { selector: 'header a span' });
+    await expect(brand).toBeVisible();
+    await expect(brand.scrollWidth).toBeLessThanOrEqual(brand.clientWidth);
+
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Buscar cursos' }), 'bio');
+    await userEvent.tab();
+
+    await waitFor(() => expect(brand.getBoundingClientRect().width).toBeLessThanOrEqual(1));
+    await expect(canvas.getByRole('link', { name: platform.name })).toContainElement(brand);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
 };
