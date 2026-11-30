@@ -11,7 +11,9 @@
   "scripts": {
     "preinstall": "npx only-allow pnpm",
     "dev": "vite",
+    "dev:demo": "VITE_DEMO=true vite",
     "build": "vite build",
+    "build:demo": "VITE_DEMO=true vite build",
     "start": "node --env-file-if-exists=.env dist/server/node.js",
     "serve": "vite preview",
     "test": "vitest",

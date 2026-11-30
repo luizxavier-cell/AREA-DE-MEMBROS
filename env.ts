@@ -35,5 +35,16 @@ export default {
     // Where the landing page's main button sends a visitor to buy access
     // (the checkout page). Without it the button leads to the sign-in page.
     VITE_CHECKOUT_URL: v.optional(v.pipe(v.string(), v.url())),
+    // Demo build: `true` shows the platform with the example data instead of
+    // the API, and every page opens without signing in (see vite.config.ts
+    // and src/middleware.ts). For presenting it while the API is not ready;
+    // never in production.
+    VITE_DEMO: v.optional(
+      v.pipe(
+        v.picklist(['true', 'false']),
+        v.transform((value) => value === 'true'),
+      ),
+      'false',
+    ),
   },
 };

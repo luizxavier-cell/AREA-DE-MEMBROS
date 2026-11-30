@@ -12,6 +12,7 @@ import type { StartMiddleware } from '@solidjs/vite-plugin';
 import { createAPIHandler } from 'filesystem-routing/api';
 import routes from 'virtual:file-routes';
 
+import { platform } from './lib/config';
 import { ensureFreshTokens } from './server/lucky';
 
 /** Pages a signed-out visitor may open. `/` is the landing page. */
@@ -29,8 +30,13 @@ const MEMBERS_HOME = '/inicio';
  *
  * Server function calls pass through with whatever session they have; the
  * API's own 401 sends the member to `/entrar` from there (src/server/lucky.ts).
+ *
+ * The demo build (VITE_DEMO) has no gate: its data is the example data, so
+ * every page opens without signing in, and `/` stays the landing page.
  */
 const session: StartMiddleware = async (event, next) => {
+  if (platform.demo) return next();
+
   const { pathname } = new URL(event.request.url);
   const isPage =
     event.request.method === 'GET' &&

@@ -5,7 +5,32 @@ import { fileRoutes } from 'filesystem-routing/vite';
 import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
+import type { Plugin } from 'vite';
 import { imagetools } from 'vite-imagetools';
+
+const backend = fileURLToPath(new URL('./src/server/backend.ts', import.meta.url));
+const exampleBackend = fileURLToPath(new URL('./src/server/example-backend.ts', import.meta.url));
+
+/**
+ * The demo build (VITE_DEMO=true, see env.ts): the BFF serves the example
+ * data in place of the API, by the same swap Storybook makes. Decided when
+ * the build runs, so a normal build carries no example backend at all.
+ */
+function demoBackend(): Plugin {
+  let demo = false;
+  return {
+    name: 'demo-backend',
+    enforce: 'pre',
+    configResolved(config) {
+      demo = config.env.VITE_DEMO === 'true';
+    },
+    async resolveId(source, importer, options) {
+      if (!demo) return null;
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return resolved?.id === backend ? exampleBackend : null;
+    },
+  };
+}
 
 export default defineConfig({
   // Turnkey streaming SSR: no index.html and no entry files — the plugin
@@ -13,6 +38,7 @@ export default defineConfig({
   // `vite build` emits client assets to dist/client and the request handler
   // to dist/server, plus the Node server (dist/server/node.js) `pnpm start` runs.
   plugins: [
+    demoBackend(),
     // Tailwind CSS v4 (the styling layer the shadcn-style components in
     // src/components/ui are written against). Theme tokens live in src/app.css.
     tailwindcss(),

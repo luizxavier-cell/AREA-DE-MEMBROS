@@ -3,8 +3,8 @@
 // videos (the lessons) from the API as the signed-in domain user, and hands
 // the pages the shapes in src/lib/types.ts.
 //
-// Storybook has no server: .storybook/vite.config.ts swaps this module for
-// src/stories/mock-backend.ts, which serves the example data instead.
+// Storybook (which has no server) and the demo build (VITE_DEMO=true) swap
+// this module for ./example-backend.ts, which serves the example data instead.
 import { getRequestEvent, respond } from '@solidjs/web';
 
 import { bannerUrl, profilePhotoUrl, toHubMentor, type ApiChannel } from '../lib/channel';

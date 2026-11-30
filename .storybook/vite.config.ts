@@ -10,7 +10,7 @@ import { imagetools } from 'vite-imagetools';
 // non-hydratable client code.
 
 const backend = fileURLToPath(new URL('../src/server/backend.ts', import.meta.url));
-const mockBackend = fileURLToPath(new URL('../src/stories/mock-backend.ts', import.meta.url));
+const mockBackend = fileURLToPath(new URL('../src/server/example-backend.ts', import.meta.url));
 
 /**
  * Without start mode the 'use server' functions in src/lib/api.ts run in the
