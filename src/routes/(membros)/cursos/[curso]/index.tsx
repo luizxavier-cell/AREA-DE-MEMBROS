@@ -142,21 +142,24 @@ function CourseView(props: { course: Course; progress: ProgressData }) {
             <p class="leading-relaxed text-muted-foreground">{props.course.description}</p>
           </section>
 
-          <section aria-labelledby="aprender" class="space-y-3">
-            <h2 id="aprender" class="text-base font-semibold">
-              O que você vai aprender
-            </h2>
-            <ul class="space-y-2">
-              <For each={props.course.outcomes}>
-                {(outcome) => (
-                  <li class="flex gap-2.5">
-                    <Icon icon={Check} class="mt-0.5 text-success" />
-                    <span>{outcome}</span>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </section>
+          {/* A trail from the API has no outcomes: the section shows only when there are some. */}
+          <Show when={props.course.outcomes.length > 0}>
+            <section aria-labelledby="aprender" class="space-y-3">
+              <h2 id="aprender" class="text-base font-semibold">
+                O que você vai aprender
+              </h2>
+              <ul class="space-y-2">
+                <For each={props.course.outcomes}>
+                  {(outcome) => (
+                    <li class="flex gap-2.5">
+                      <Icon icon={Check} class="mt-0.5 text-success" />
+                      <span>{outcome}</span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </section>
+          </Show>
 
           <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
             <dt class="text-muted-foreground">Instrutor(a)</dt>

@@ -20,6 +20,15 @@ import { env } from 'virtual:solid-env/server';
 /** Augment with whatever the app stores; keep it small (cookies cap at ~4KB). */
 export interface SessionData {
   userId?: string;
+  /**
+   * The signed-in domain user's API tokens (see src/server/lucky.ts). The
+   * cookie is httpOnly, so page scripts never see them; it is signed, not
+   * encrypted, which leaves them as exposed as any session id in a cookie.
+   */
+  accessToken?: string;
+  refreshToken?: string;
+  /** When the access token expires, in epoch milliseconds. */
+  accessExpiresAt?: number;
 }
 
 const MAX_AGE = 60 * 60 * 24 * 7; // seconds — drives cookie Max-Age AND the enforced expiry

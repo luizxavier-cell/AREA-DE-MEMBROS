@@ -12,8 +12,36 @@ import type { StartMiddleware } from '@solidjs/vite-plugin';
 import { createAPIHandler } from 'filesystem-routing/api';
 import routes from 'virtual:file-routes';
 
+import { ensureFreshTokens } from './server/lucky';
+
+/** Pages a signed-out visitor may open. */
+const PUBLIC_PAGES = ['/entrar', '/recuperar-senha'];
+
+/**
+ * The BFF's session gate. Before anything renders (so a new cookie still
+ * makes it into the response head) it refreshes the member's API tokens
+ * when they are about to expire. Then a page load outside PUBLIC_PAGES
+ * without a session redirects to `/entrar`.
+ *
+ * Server function calls pass through with whatever session they have; the
+ * API's own 401 sends the member to `/entrar` from there (src/server/lucky.ts).
+ */
+const session: StartMiddleware = async (event, next) => {
+  const { pathname } = new URL(event.request.url);
+  const isPage =
+    event.request.method === 'GET' &&
+    (event.request.headers.get('accept') ?? '').includes('text/html');
+
+  const signedIn = await ensureFreshTokens();
+  if (isPage && !signedIn && !PUBLIC_PAGES.includes(pathname)) {
+    // The status and the cookie written above land on this response too.
+    return new Response(null, { status: 302, headers: { location: '/entrar' } });
+  }
+  return next();
+};
+
 // createAPIHandler serves the GET/POST/... exports of route modules
 // (see src/routes/api) and passes everything else down the chain. It takes
 // the request event directly and hands that same event to the handler, with
 // the matched params written onto it.
-export default [createAPIHandler(routes)] satisfies StartMiddleware[];
+export default [session, createAPIHandler(routes)] satisfies StartMiddleware[];

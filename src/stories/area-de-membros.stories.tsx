@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from 'storybook-solidjs-vite';
 import { expect, waitFor } from 'storybook/test';
 
-import { seedProgress } from '../lib/api';
+import { seedProgress } from './mock-backend';
 import { platform } from '../lib/config';
 import { Screen } from './screen';
 
 // Full screens of the members area, rendered by the real app at each URL.
 // Links work inside the story (in-memory router); data comes from
-// src/lib/mock-data.ts through src/lib/api.ts.
+// src/lib/mock-data.ts through src/lib/api.ts, with the BFF's server module
+// swapped for ./mock-backend.ts (see .storybook/vite.config.ts).
 const meta = {
   title: 'Telas/Área de membros',
   id: 'telas-area-de-membros',

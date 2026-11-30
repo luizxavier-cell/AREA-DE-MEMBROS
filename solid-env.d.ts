@@ -21,6 +21,9 @@ declare module 'virtual:solid-env/server' {
     : string;
   const env: {
     readonly "SESSION_SECRET": __Out<__Schema["server"]["SESSION_SECRET"]>;
+    readonly "API_URL": __Out<__Schema["server"]["API_URL"]>;
+    readonly "CREATOR_CHANNEL_ID": __Out<__Schema["server"]["CREATOR_CHANNEL_ID"]>;
+    readonly "CHANNEL_API_TOKEN": __Out<__Schema["server"]["CHANNEL_API_TOKEN"]>;
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
   };
   export { env };

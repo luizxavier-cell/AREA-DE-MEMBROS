@@ -1,20 +1,20 @@
 // Camada de dados da área de membros — o único módulo que as páginas usam
 // para ler e gravar dados.
 //
-// Por enquanto (somente frontend) as funções leem src/lib/mock-data.ts e o
-// progresso vive em memória: no navegador ele dura até recarregar a página;
-// no servidor, cada render parte do progresso inicial. Para ligar o backend,
-// troque o corpo de cada função por uma chamada à API (fetch, ou uma server
-// function com 'use server') mantendo as assinaturas — páginas e componentes
-// não mudam. As leituras passam por query() do router: cache por chave,
-// deduplicação entre preload e render, e revalidação após mutações.
+// Cursos (as trilhas do CreatorChannel), aulas (os vídeos de cada trilha), o
+// progresso e o login vêm do backend por um BFF: cada função abaixo marcada
+// 'use server' roda no servidor deste app (src/server/backend.ts), que chama
+// a API como o domain user logado. O navegador nunca fala com a API.
+// O resto ainda lê src/lib/mock-data.ts e vive em memória.
+//
+// As leituras passam por query() do router: cache por chave, deduplicação
+// entre preload e render, e revalidação após mutações.
 import { query, revalidate } from '@solidjs/router';
 
-import { lessonKey } from './progress';
+import * as backend from '../server/backend';
 import * as data from './mock-data';
-import type { ChatMessage, Course, Member, Progress } from './types';
+import type { ChatMessage, Course, Member } from './types';
 
-let progress = data.initialProgress();
 let member = data.member;
 let chatMessages = data.chatMessages;
 
@@ -23,25 +23,33 @@ const clone = <T>(value: T): T => structuredClone(value);
 
 export const getMember = query(async (): Promise<Member> => clone(member), 'member');
 
-export const getCourses = query(async (): Promise<Course[]> => clone(data.courses), 'courses');
+export const getCourses = query(async (): Promise<Course[]> => {
+  'use server';
+  return backend.listCourses();
+}, 'courses');
 
-export const getCourse = query(
-  async (id: string): Promise<Course | null> =>
-    clone(data.courses.find((course) => course.id === id) ?? null),
-  'course',
-);
+export const getCourse = query(async (id: string): Promise<Course | null> => {
+  'use server';
+  return backend.findCourse(id);
+}, 'course');
 
-export const getProgress = query(async () => clone(progress), 'progress');
+export const getProgress = query(async () => {
+  'use server';
+  return backend.readProgress();
+}, 'progress');
 
 /**
- * Mock only (Storybook): swaps the member's progress, e.g. an empty one for a
- * member who hasn't watched anything yet. No argument restores the seed.
- * Goes away with the backend.
+ * The lesson's playable URL (HLS), signed by the API for a few hours, so it
+ * is read when the lesson opens rather than with the course. Null when the
+ * member has no access to it.
  */
-export function seedProgress(next: Progress = data.initialProgress()) {
-  progress = clone(next);
-  revalidate(getProgress.key);
-}
+export const getLessonVideoUrl = query(
+  async (courseId: string, lessonId: string): Promise<string | null> => {
+    'use server';
+    return backend.lessonVideoUrl(courseId, lessonId);
+  },
+  'lesson-video-url',
+);
 
 export const getAnnouncements = query(async () => clone(data.announcements), 'announcements');
 
@@ -70,10 +78,8 @@ export async function sendChatMessage(text: string) {
 
 /** Marks a lesson as done (or not done) and refreshes what depends on it. */
 export async function setLessonCompleted(courseId: string, lessonId: string, completed: boolean) {
-  const key = lessonKey(courseId, lessonId);
-  const rest = progress.completed.filter((entry) => entry !== key);
-  progress = { ...progress, completed: completed ? [...rest, key] : rest };
-  revalidate(getProgress.key);
+  'use server';
+  await backend.saveLessonCompleted(courseId, lessonId, completed);
 }
 
 /**
@@ -81,12 +87,9 @@ export async function setLessonCompleted(courseId: string, lessonId: string, com
  * Quiet on purpose: nothing on the lesson page depends on it, and the next
  * navigation to another page reads it fresh.
  */
-export function recordLessonVisit(courseId: string, lessonId: string) {
-  progress = {
-    ...progress,
-    lastCourseId: courseId,
-    lastLesson: { ...progress.lastLesson, [courseId]: lessonId },
-  };
+export async function recordLessonVisit(courseId: string, lessonId: string) {
+  'use server';
+  return backend.recordVisit(courseId, lessonId);
 }
 
 export async function updateProfile(changes: Pick<Member, 'name' | 'email'>) {
@@ -97,9 +100,18 @@ export async function updateProfile(changes: Pick<Member, 'name' | 'email'>) {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** E-mail and password sign-in, with no e-mail confirmation. False when they don't match. */
-export async function signIn(_email: string, password: string): Promise<boolean> {
-  await wait(600);
-  return password !== data.mockAuth.wrongPassword;
+export async function signIn(email: string, password: string): Promise<boolean> {
+  'use server';
+  return backend.signIn(email, password);
+}
+
+/**
+ * Ends the session: revokes the member's tokens at the API and drops the
+ * cookie. The sign-in page runs it, since "Sair" links there.
+ */
+export async function signOut(): Promise<void> {
+  'use server';
+  await backend.signOut();
 }
 
 /**

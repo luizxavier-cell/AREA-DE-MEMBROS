@@ -1,6 +1,6 @@
 import { Title } from '@solidjs/meta';
 import { useNavigate } from '@solidjs/router';
-import { Show, createSignal } from 'solid-js';
+import { Show, createSignal, onSettled } from 'solid-js';
 import { LoaderCircle } from 'lucide';
 
 import { AuthLayout } from '../components/auth-layout';
@@ -8,7 +8,7 @@ import { Button } from '../components/ui/button';
 import { Checkbox, Input, Label } from '../components/ui/form';
 import { Icon } from '../components/ui/icon';
 import { PasswordInput } from '../components/ui/password-input';
-import { signIn } from '../lib/api';
+import { signIn, signOut } from '../lib/api';
 import { platform } from '../lib/config';
 import { paths } from '../router';
 
@@ -20,6 +20,11 @@ export default function SignInPage() {
   const navigate = useNavigate();
   const [errors, setErrors] = createSignal<Errors>({});
   const [submitting, setSubmitting] = createSignal(false);
+
+  // "Sair" links here: whoever opens the sign-in page leaves their session.
+  onSettled(() => {
+    void signOut();
+  });
 
   const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();

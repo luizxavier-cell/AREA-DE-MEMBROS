@@ -15,6 +15,20 @@ export default {
     // Comma-separated, newest first — see src/server/session.ts for the
     // rotation story. Generate one: `openssl rand -base64 32`.
     SESSION_SECRET: v.pipe(v.string(), v.minLength(32)),
+    // The backend (api_lucky). This server is the members area's BFF: the
+    // browser only ever talks to it, and it is the one that calls the API —
+    // see src/server/lucky.ts. The three API vars are optional here so tests
+    // and Storybook (which never call the API) run without them; the first
+    // API call fails naming whichever is missing.
+    API_URL: v.optional(v.pipe(v.string(), v.url())),
+    // The CreatorChannel this members area belongs to. Its domain users sign
+    // in here, and its trails are the courses.
+    CREATOR_CHANNEL_ID: v.optional(v.pipe(v.string(), v.uuid())),
+    // The channel's API token (`bloom_sk_…`), issued by the creator for a
+    // self-hosted (api_only) channel. Sent as X-Edge-Secret, it lets the API
+    // count each visitor by their own IP (X-Visitor-IP) instead of this
+    // server's. Shown once when issued: keep it out of the client.
+    CHANNEL_API_TOKEN: v.optional(v.pipe(v.string(), v.startsWith('bloom_sk_'))),
   },
   client: {
     VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), 'Scale Legacy'),

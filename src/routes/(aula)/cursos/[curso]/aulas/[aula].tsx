@@ -38,6 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../../compone
 import { VideoPlayer } from '../../../../../components/video-player';
 import {
   getCourse,
+  getLessonVideoUrl,
   getProgress,
   recordLessonVisit,
   setLessonCompleted,
@@ -62,6 +63,7 @@ export const route = defineFileRoute('/cursos/:curso/aulas/:aula', {
   preload: ({ params }) => {
     void getCourse(params.curso);
     void getProgress();
+    void getLessonVideoUrl(params.curso, params.aula);
   },
 });
 
@@ -73,7 +75,9 @@ export default function LessonPage(props: RouteProps<typeof route>) {
   // Remember where the member is, for "Continuar de onde parou".
   createEffect(
     () => [props.params.curso, props.params.aula] as const,
-    ([courseId, lessonId]) => recordLessonVisit(courseId, lessonId),
+    ([courseId, lessonId]) => {
+      void recordLessonVisit(courseId, lessonId);
+    },
   );
 
   const closeOutlineOnNavigate = (event: MouseEvent) => {
@@ -223,13 +227,18 @@ function LessonView(props: { course: Course; current: LessonRef; progress: Progr
   const done = createMemo(() => props.progress.completed.includes(key()));
   const total = () => props.course.modules.reduce((n, module) => n + module.lessons.length, 0);
   const siblings = createMemo(() => adjacentLessons(props.course, lesson().id));
+  // The listing has no playable URL: the API signs one per lesson, on demand.
+  const videoUrl = createMemo(() => getLessonVideoUrl(props.course.id, lesson().id));
   const lessonHref = (target: LessonRef) =>
     String(paths.cursos(props.course.id).aulas(target.lesson.id));
 
   return (
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 lg:p-6">
       <Title>{`${lesson().title} · ${props.course.title} · ${platform.name}`}</Title>
-      <VideoPlayer course={props.course} lesson={lesson()} />
+      <VideoPlayer
+        course={props.course}
+        lesson={{ ...lesson(), videoUrl: videoUrl() ?? undefined }}
+      />
 
       <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div class="min-w-0 space-y-1.5">

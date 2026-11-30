@@ -1,0 +1,158 @@
+// What the API's trails and videos look like, and how they become the
+// members area's courses and lessons. In this project a trail IS a course:
+// its videos are the lessons, in trail order, in a single module.
+//
+// Pure — no I/O — so the server (src/server/backend.ts) and the unit tests
+// share it. Only the fields used here are typed; the API sends more.
+import type { Course, CourseIcon, Lesson, Progress } from './types';
+import { platform } from './config';
+
+export type ApiAsset = {
+  id: string;
+  type: string;
+  thumbnail: { sources: string | null } | null;
+  duration_in_milliseconds: number;
+  /** In a listing: the image itself, or the API path that signs a video. Null when locked. */
+  play_endpoint?: string | null;
+  /** On a detail page (`GET /videos/:id`): the playable URL itself. Null when locked. */
+  play_url?: string | null;
+};
+
+export type ApiTrail = {
+  id: string;
+  title: string;
+  description: string | null;
+  banner_asset: ApiAsset | null;
+  published_at: string | null;
+  /** The offer to a viewer without access; null when the member has it. */
+  pricing: object | null;
+};
+
+export type ApiVideo = {
+  id: string;
+  title: string;
+  description: string | null;
+  asset: ApiAsset;
+  video_progress_ms: number | null;
+  video_progress_percentage: number | null;
+  trail_id: string | null;
+  trail_position: number | null;
+  published_at: string | null;
+};
+
+/** A page of a cursor-paginated listing. */
+export type ApiPage<K extends string, T> = Record<K, T[]> & {
+  has_more: boolean;
+  next_cursor: string | null;
+};
+
+export type ApiWatchHistoryEntry = { watched_at: string; video?: ApiVideo };
+
+/** A video watched this far (percent) counts as a completed lesson. */
+export const COMPLETED_AT_PERCENT = 90;
+
+/** Banner sizes the API generates; the largest one makes the cover. */
+const BANNER_FILE = 'xxg.jpg';
+
+const ICONS: CourseIcon[] = [
+  'sparkles',
+  'rocket',
+  'clapperboard',
+  'fingerprint',
+  'radio',
+  'gift',
+  'badge-check',
+  'briefcase',
+  'camera',
+];
+
+/** A stable number from an id, so a trail keeps its hue and icon across visits. */
+function hash(id: string) {
+  let value = 0;
+  for (const char of id) value = (value * 31 + char.charCodeAt(0)) >>> 0;
+  return value;
+}
+
+function coverUrl(asset: ApiAsset | null): string | undefined {
+  if (!asset) return undefined;
+  if (asset.play_endpoint?.startsWith('http')) return asset.play_endpoint;
+  const base = asset.thumbnail?.sources;
+  return base ? `${base.replace(/\/$/, '')}/${BANNER_FILE}` : undefined;
+}
+
+/** The first sentence of a description, for the line under the title. */
+function firstSentence(text: string) {
+  const match = /^.*?[.!?](\s|$)/s.exec(text);
+  return (match ? match[0] : text).trim();
+}
+
+export function toLesson(video: ApiVideo): Lesson {
+  return {
+    id: video.id,
+    title: video.title,
+    kind: 'video',
+    durationSec: Math.round((video.asset.duration_in_milliseconds ?? 0) / 1000),
+    summary: video.description ?? '',
+    // A listing carries no playable URL: the lesson page asks for it
+    // (`GET /videos/:id`), signed for a few hours.
+    videoUrl: video.asset.play_url ?? undefined,
+  };
+}
+
+export function toCourse(trail: ApiTrail, videos: ApiVideo[]): Course {
+  const description = trail.description?.trim() ?? '';
+  const seed = hash(trail.id);
+  // Locked: the API offers a price instead, and signs none of its videos.
+  const locked =
+    trail.pricing !== null ||
+    (videos.length > 0 && videos.every((video) => !video.asset.play_endpoint));
+
+  return {
+    id: trail.id,
+    title: trail.title,
+    subtitle: firstSentence(description),
+    description,
+    category: 'Trilha',
+    level: 'Todos os níveis',
+    instructor: platform.creator.name,
+    hue: seed % 360,
+    icon: ICONS[seed % ICONS.length],
+    coverUrl: coverUrl(trail.banner_asset),
+    access: locked ? 'bloqueado' : 'liberado',
+    outcomes: [],
+    updatedAt: trail.published_at ?? new Date(0).toISOString(),
+    modules: [{ id: 'aulas', title: 'Aulas', lessons: videos.map(toLesson) }],
+  };
+}
+
+/**
+ * The member's progress, from what the API says of each video and the watch
+ * history (most recent first): a lesson is done once watched to
+ * COMPLETED_AT_PERCENT, and the last lesson of a course is the most recent
+ * of its videos in the history.
+ */
+export function toProgress(
+  catalog: { trail: ApiTrail; videos: ApiVideo[] }[],
+  history: ApiWatchHistoryEntry[],
+): Progress {
+  const completed: string[] = [];
+  for (const { trail, videos } of catalog) {
+    for (const video of videos) {
+      if ((video.video_progress_percentage ?? 0) >= COMPLETED_AT_PERCENT) {
+        completed.push(`${trail.id}/${video.id}`);
+      }
+    }
+  }
+
+  const trails = new Set(catalog.map(({ trail }) => trail.id));
+  const lastLesson: Record<string, string> = {};
+  let lastCourseId: string | undefined;
+  for (const { video } of history) {
+    const trailId = video?.trail_id;
+    if (!video || !trailId || !trails.has(trailId) || lastLesson[trailId]) continue;
+    lastLesson[trailId] = video.id;
+    lastCourseId ??= trailId;
+  }
+
+  return { completed, lastLesson, lastCourseId };
+}
