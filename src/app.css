@@ -16,6 +16,11 @@
 @import '@fontsource-variable/geist';
 
 @custom-variant dark (&:is(.dark *));
+/* `dark:` segue o escopo `.dark` mais próximo, e a moldura da plataforma
+   (header, barras de navegação, footer) é sempre escura (`dark luxe`). O que
+   mostra o tema da página, como o botão claro/escuro, usa `theme-dark:`, que
+   lê só a classe do <html>. */
+@custom-variant theme-dark (&:is(html.dark *));
 
 :root {
   --radius: 0.625rem;
@@ -104,27 +109,46 @@
 }
 
 /*
- * Landing page (src/components/landing.tsx): identidade própria, diferente da
- * plataforma. Tema espacial, sempre escuro: azul profundo quase preto como
- * base e ciano gelo como cor de ação. Troca só os tokens, então
- * botões, links e foco dos componentes acompanham dentro dela. `.paper` é a
- * seção clara ("luz da lua") que quebra o ritmo das escuras.
+ * Tema espacial: a landing page inteira (src/components/landing.tsx) e a
+ * moldura da plataforma, nos dois temas (header, barra lateral, barra de abas
+ * e footer). Sempre escuro: azul profundo quase preto como base e ciano gelo
+ * como cor de ação. Troca só os tokens, então botões, links, menus e foco dos
+ * componentes acompanham dentro dele. `.paper` é a seção clara ("luz da lua")
+ * que quebra o ritmo das escuras na landing.
  */
 .dark.luxe {
+  color-scheme: dark;
   --background: oklch(0.115 0.045 262);
   --foreground: oklch(0.96 0.012 255);
   --card: oklch(0.17 0.055 262);
   --card-foreground: oklch(0.96 0.012 255);
+  --popover: oklch(0.17 0.055 262);
+  --popover-foreground: oklch(0.96 0.012 255);
+  --secondary: oklch(0.22 0.06 262);
+  --secondary-foreground: oklch(0.96 0.012 255);
+  --muted: oklch(0.22 0.06 262);
   --muted-foreground: oklch(0.79 0.035 255);
+  --accent: oklch(0.22 0.06 262);
+  --accent-foreground: oklch(0.96 0.012 255);
   --border: oklch(0.75 0.1 255 / 20%);
+  --input: oklch(0.75 0.1 255 / 24%);
   --primary: oklch(0.84 0.115 212);
   --primary-foreground: oklch(0.17 0.05 262);
   --brand-from: oklch(0.87 0.11 205);
   --brand-to: oklch(0.7 0.15 258);
   --ring: oklch(0.84 0.115 212);
+  /* Barra de abas: vidro azul profundo, opaco o bastante para o texto claro
+     manter o contraste sobre a página branca do tema claro. */
+  --glass-tint: oklch(0.16 0.05 262 / 78%);
+  --glass-rim: oklch(0.85 0.1 220 / 38%);
+  --glass-glow: oklch(1 0 0 / 12%);
+  --glass-shadow: oklch(0.1 0.04 262 / 45%);
+  --glass-pill: oklch(0.84 0.115 212 / 16%);
+  --glass-active: oklch(0.84 0.115 212);
 }
 
 .luxe .paper {
+  color-scheme: light;
   --background: oklch(0.96 0.014 250);
   --foreground: oklch(0.2 0.05 262);
   --card: oklch(0.99 0.006 250);
@@ -319,6 +343,24 @@
   translate: 0 2.5rem;
   filter: blur(8px);
   transition: none;
+}
+
+/* Céu parado para a moldura da plataforma: estrelas pequenas em ladrilhos de
+   tamanhos primos entre si, para o desenho não se repetir à vista. Vai por
+   cima da cor de fundo (bg-background). */
+@utility starry {
+  background-image:
+    radial-gradient(1px 1px at 23px 31px, oklch(1 0 0 / 55%), transparent),
+    radial-gradient(1px 1px at 131px 87px, oklch(1 0 0 / 35%), transparent),
+    radial-gradient(1.5px 1.5px at 67px 149px, oklch(0.88 0.08 215 / 60%), transparent),
+    radial-gradient(1px 1px at 163px 119px, oklch(1 0 0 / 30%), transparent),
+    radial-gradient(1.5px 1.5px at 97px 43px, oklch(0.92 0.05 75 / 45%), transparent);
+  background-size:
+    173px 173px,
+    211px 211px,
+    251px 251px,
+    199px 199px,
+    293px 293px;
 }
 
 @utility scrollbar-none {

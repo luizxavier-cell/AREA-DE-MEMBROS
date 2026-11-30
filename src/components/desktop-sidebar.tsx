@@ -1,8 +1,7 @@
 import { For, Show, createMemo, createSignal, createUniqueId, onSettled } from 'solid-js';
-import { Bell, GraduationCap, LogOut, Moon, Search, Sun, UserRound } from 'lucide';
+import { Bell, LogOut, Moon, Search, Sun, UserRound } from 'lucide';
 
 import { getAnnouncements, getMember } from '../lib/api';
-import { platform } from '../lib/config';
 import { toggleTheme } from '../lib/theme';
 import { paths } from '../router';
 import { NoticesPanel, navLinks } from './site-header';
@@ -16,6 +15,7 @@ import {
 } from './ui/dropdown-menu';
 import { Icon } from './ui/icon';
 import { Avatar } from './ui/misc';
+import { Wordmark } from './wordmark';
 
 const row =
   'flex h-12 w-full items-center gap-4 rounded-lg px-3 text-left text-[0.9375rem] text-foreground/80 transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50';
@@ -25,7 +25,9 @@ const icon = 'size-6';
 /**
  * The members area's navigation on wider screens: open at the top of the page,
  * down to its icons once the page scrolls, and open again under the mouse.
- * Everything but the scroll is CSS, in the `desktop-rail` utility.
+ * Everything but the scroll is CSS, in the `desktop-rail` utility. It wears
+ * the landing's look in both themes: space blue (`dark luxe`) with still
+ * stars, the rocket wordmark, and the page you are on lit in ice cyan.
  */
 export function DesktopSidebar() {
   const [scrolled, setScrolled] = createSignal(false);
@@ -41,16 +43,13 @@ export function DesktopSidebar() {
     <aside
       aria-label="Barra lateral"
       data-docked={scrolled() ? undefined : ''}
-      class="desktop-rail fixed inset-y-0 left-0 z-40 hidden flex-col bg-background px-3 py-4 md:flex"
+      class="dark luxe starry desktop-rail fixed inset-y-0 left-0 z-40 hidden flex-col border-r bg-background px-3 py-4 text-foreground md:flex"
     >
       <a
         href={String(paths.inicio())}
-        class="flex h-12 items-center gap-3 rounded-lg px-2 font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        class="flex h-12 items-center rounded-lg px-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
-        <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <Icon icon={GraduationCap} class="size-4.5" />
-        </span>
-        <span class={label}>{platform.name}</span>
+        <Wordmark class="min-w-0 flex-1" labelClass={label} />
       </a>
 
       <div class="my-auto flex flex-col gap-1">
@@ -60,7 +59,7 @@ export function DesktopSidebar() {
               <a
                 href={link.href}
                 state={link.linkState}
-                class={`${row} data-active:font-semibold data-active:text-foreground data-active:[&_svg]:stroke-[2.5]`}
+                class={`${row} data-active:font-semibold data-active:text-foreground data-active:[&_svg]:stroke-[2.5] data-active:[&_svg]:text-primary`}
               >
                 <Icon icon={link.icon} class={icon} />
                 <span class={label}>{link.label}</span>
@@ -71,10 +70,11 @@ export function DesktopSidebar() {
         <SidebarSearch />
         <SidebarNotices />
         <button type="button" class={row} onClick={toggleTheme}>
-          <Icon icon={Moon} class={`${icon} dark:hidden`} />
-          <Icon icon={Sun} class={`${icon} hidden dark:block`} />
-          <span class={`${label} dark:hidden`}>Tema escuro</span>
-          <span class={`${label} hidden dark:inline`}>Tema claro</span>
+          {/* The page's theme, not this always-dark bar's (see `theme-dark` in app.css). */}
+          <Icon icon={Moon} class={`${icon} theme-dark:hidden`} />
+          <Icon icon={Sun} class={`${icon} hidden theme-dark:block`} />
+          <span class={`${label} theme-dark:hidden`}>Tema escuro</span>
+          <span class={`${label} hidden theme-dark:inline`}>Tema claro</span>
         </button>
         <SidebarProfile />
       </div>

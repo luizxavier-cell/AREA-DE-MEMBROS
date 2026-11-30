@@ -136,7 +136,8 @@ function PlayerHeader(props: {
 }) {
   const stats = createMemo(() => courseStats(props.course, props.progress));
   return (
-    <header class="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-backdrop-filter:bg-background/80 sm:px-4">
+    // The platform's chrome: space blue in both themes, like the members area's header.
+    <header class="dark luxe sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/90 px-3 text-foreground backdrop-blur-md sm:px-4">
       <a
         href={String(paths.cursos(props.course.id))}
         class={buttonVariants({ variant: 'ghost', size: 'sm' })}

@@ -1,11 +1,10 @@
-import { For, Show, createMemo, createSignal, createUniqueId, onSettled } from 'solid-js';
+import { For, Show, createMemo, createUniqueId } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
   Bell,
   BookOpen,
   CalendarPlus,
   CircleQuestionMark,
-  GraduationCap,
   House,
   LogOut,
   MessageCircle,
@@ -32,6 +31,7 @@ import {
 } from './ui/dropdown-menu';
 import { Icon } from './ui/icon';
 import { Avatar } from './ui/misc';
+import { Wordmark } from './wordmark';
 
 /** Link state saying the chat was opened from inside the platform, so back can go back. */
 const CHAT_LINK_STATE = JSON.stringify({ fromApp: true });
@@ -48,38 +48,27 @@ const iconButton = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-
 
 /**
  * Top bar of the members area on phones: brand, then search, notices, theme
- * and profile. It sits transparent over the page's billboard and turns solid
- * once the page scrolls. The links are in the MobileTabBar; on wider screens
- * all of this moves to the DesktopSidebar.
+ * and profile. It wears the landing's header in both themes: space blue
+ * (`dark luxe`) under frosted glass, a hairline below and the rocket
+ * wordmark. The links are in the MobileTabBar; on wider screens all of this
+ * moves to the DesktopSidebar.
  */
 export function SiteHeader() {
   const member = createMemo(() => getMember());
-  const [scrolled, setScrolled] = createSignal(false);
-
-  onSettled(() => {
-    const update = () => setScrolled(window.scrollY > 8);
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  });
 
   return (
-    <header
-      data-scrolled={scrolled() ? '' : undefined}
-      class="sticky top-0 z-40 bg-linear-to-b md:hidden from-background/80 via-background/35 to-transparent transition-[background-color,box-shadow] duration-300 data-scrolled:bg-background/95 data-scrolled:shadow-sm data-scrolled:backdrop-blur supports-backdrop-filter:data-scrolled:bg-background/80"
-    >
+    <header class="dark luxe sticky top-0 z-40 border-b bg-background/90 text-foreground backdrop-blur-md md:hidden">
       <div class="group/bar flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-12">
         <a
           href={String(paths.inicio())}
-          class="mr-2 flex min-w-0 items-center gap-2.5 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          class="flex min-w-0 items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Icon icon={GraduationCap} class="size-4.5" />
-          </span>
-          {/* On phones the open search needs the room: the name steps aside, still read aloud. */}
-          <span class="truncate max-sm:group-has-[#busca-global:is(:focus,:not(:placeholder-shown))]/bar:sr-only">
-            {platform.name}
-          </span>
+          <Wordmark
+            // Tighter on phones, so the whole name fits beside the buttons from 360px up.
+            class="min-w-0 gap-2.5 text-[0.6875rem] tracking-[0.18em] min-[390px]:text-xs min-[390px]:tracking-[0.22em] sm:text-sm sm:tracking-[0.28em]"
+            // On phones the open search needs the room: the name steps aside, still read aloud.
+            labelClass="truncate max-sm:group-has-[#busca-global:is(:focus,:not(:placeholder-shown))]/bar:sr-only"
+          />
         </a>
         <div class="ml-auto flex items-center gap-1">
           <SearchBox />

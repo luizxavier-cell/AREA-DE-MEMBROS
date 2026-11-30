@@ -16,7 +16,9 @@ const isTyping = () => document.activeElement?.matches('input, textarea') ?? fal
 /**
  * The phone's main navigation: a floating Liquid Glass tab bar. Scrolling
  * down shrinks it to just the icons, with every tab still in reach, and
- * scrolling up brings the labels back. Switching tabs keeps its size.
+ * scrolling up brings the labels back. Switching tabs keeps its size. Like
+ * the rest of the platform's chrome it is space blue in both themes
+ * (`dark luxe`), the selected tab in ice cyan.
  */
 export function MobileTabBar() {
   const location = useLocation();
@@ -81,7 +83,7 @@ export function MobileTabBar() {
     <nav
       aria-label="Principal"
       data-compact={compact() ? '' : undefined}
-      class="group pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 flex justify-center md:hidden"
+      class="dark luxe group pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 flex justify-center md:hidden"
     >
       <div class="liquid-glass pointer-events-auto h-16 w-[min(22rem,calc(100vw-2rem))] rounded-full p-1 transition-[width,height] duration-400 ease-[cubic-bezier(0.3,1.3,0.5,1)] group-data-compact:h-12 group-data-compact:w-56 motion-reduce:transition-none">
         <div class="relative h-full">

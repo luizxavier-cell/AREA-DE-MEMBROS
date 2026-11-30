@@ -28,7 +28,9 @@ import {
   createScrollDistance,
   reveal,
 } from './motion';
-import { Astronaut, Planet, Rocket, Starfield } from './space';
+import { SiteFooter } from './site-footer';
+import { Astronaut, Planet, Starfield } from './space';
+import { Wordmark } from './wordmark';
 
 // The landing page: what a visitor sees at `/` before they have an account.
 // It sells the hub — courses and mentoring on paid traffic — and never calls
@@ -310,23 +312,12 @@ export function Landing(props: LandingProps) {
         </section>
       </main>
 
-      <footer class="border-t">
-        <div class={cn(section, 'flex flex-col gap-5 py-12 text-sm text-muted-foreground')}>
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Wordmark />
-            <a
-              href={`mailto:${platform.supportEmail}`}
-              class="underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {platform.supportEmail}
-            </a>
-          </div>
-          <p class="max-w-3xl text-xs">
-            Os resultados variam de pessoa para pessoa e dependem de dedicação, experiência e
-            investimento em anúncios. Nada nesta página é promessa ou garantia de ganhos.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter contentClass={section}>
+        <p class="max-w-3xl text-xs">
+          Os resultados variam de pessoa para pessoa e dependem de dedicação, experiência e
+          investimento em anúncios. Nada nesta página é promessa ou garantia de ganhos.
+        </p>
+      </SiteFooter>
     </div>
   );
 }
@@ -361,16 +352,6 @@ const faqs = [
     answer: `Escreva para ${platform.supportEmail}.`,
   },
 ];
-
-/** The name in wide capitals, behind the brand's rocket. */
-function Wordmark() {
-  return (
-    <span class="flex items-center gap-3 text-sm font-semibold tracking-[0.28em] text-foreground uppercase">
-      <Rocket class="w-8" />
-      {platform.name}
-    </span>
-  );
-}
 
 /** The main button: a lit pill with a glow under it. */
 const pill = (size: 'sm' | 'lg') =>
