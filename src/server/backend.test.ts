@@ -172,6 +172,107 @@ describe('courses', () => {
   });
 });
 
+describe('creatorPhotoUrl', () => {
+  const read = async () => {
+    const backend = await import('./backend');
+    return run(new Request('http://localhost/'), () => backend.creatorPhotoUrl());
+  };
+
+  it("reads the channel's profile photo from its public page, with no member token", async () => {
+    const photo = 'https://cdn.test/public/creators/0199/s_profile.jpg';
+    answer = () =>
+      json({ id: CHANNEL, public_name: 'Luiz', profile_asset: { id: 'a1', play_url: photo } });
+
+    const { result } = await read();
+
+    expect(result).toBe(photo);
+    expect(calls[0].url.href).toBe(`http://api.test/creator_channels/${CHANNEL}`);
+    expect(header(calls[0], 'x-edge-secret')).toBe(TOKEN);
+    expect(header(calls[0], 'authorization')).toBeNull();
+  });
+
+  it('follows the channel: a photo changed there is the one read next', async () => {
+    const photoOf = (file: string) =>
+      json({ id: CHANNEL, public_name: 'Luiz', profile_asset: { id: 'a1', play_url: file } });
+    answer = () => photoOf('https://cdn.test/old/s_profile.jpg');
+    await read();
+    answer = () => photoOf('https://cdn.test/new/s_profile.jpg');
+
+    expect((await read()).result).toBe('https://cdn.test/new/s_profile.jpg');
+  });
+
+  it('is null for a channel without a photo', async () => {
+    answer = () =>
+      json({
+        id: CHANNEL,
+        public_name: 'Luiz',
+        profile_asset: { color: '#F44336', initial: 'M' },
+      });
+
+    expect((await read()).result).toBeNull();
+  });
+});
+
+describe('readHub', () => {
+  const read = async () => {
+    const backend = await import('./backend');
+    return run(new Request('http://localhost/'), () => backend.readHub());
+  };
+
+  it("reads the channel's brand and trails as a visitor, with no member token", async () => {
+    answer = (url) =>
+      url.pathname === `/creator_channels/${CHANNEL}`
+        ? json({
+            id: CHANNEL,
+            public_name: 'Luiz',
+            bio: 'Gestor de tráfego.',
+            profile_asset: { id: 'a1', play_url: 'https://cdn.test/p.jpg' },
+            banner_asset: { play_url: 'https://cdn.test/b.jpg' },
+          })
+        : json({
+            trails: [
+              {
+                id: 't1',
+                title: 'Trilha',
+                description: null,
+                banner_asset: null,
+                published_at: null,
+                videos_count: 12,
+                duration_in_milliseconds: 5_400_000,
+                pricing: { full_price_cents: 9900 },
+              },
+            ],
+            has_more: false,
+            next_cursor: null,
+          });
+
+    const { result } = await read();
+
+    expect(result?.mentor).toEqual({
+      name: 'Luiz',
+      bio: 'Gestor de tráfego.',
+      photoUrl: 'https://cdn.test/p.jpg',
+    });
+    expect(result?.bannerUrl).toBe('https://cdn.test/b.jpg');
+    expect(result?.courses).toMatchObject([
+      { course: { id: 't1', title: 'Trilha' }, lessonCount: 12, durationSec: 5400 },
+    ]);
+    expect(calls.map((call) => call.url.pathname).toSorted()).toEqual([
+      `/creator_channels/${CHANNEL}`,
+      `/feed/${CHANNEL}/trails`,
+    ]);
+    expect(calls.map((call) => header(call, 'authorization'))).toEqual([null, null]);
+  });
+
+  it('answers an empty hub when the API cannot be read, so the page still opens', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    answer = () => json({ message: 'boom' }, 500);
+
+    expect((await read()).result).toEqual({ mentor: null, courses: [] });
+    vi.restoreAllMocks();
+  });
+});
+
 describe('ensureFreshTokens', () => {
   it('trades the refresh token when the access token is about to expire', async () => {
     const cookie = await signedInCookie();

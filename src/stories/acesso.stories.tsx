@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { mockAuth } from '../lib/mock-data';
 import { Screen } from './screen';
 
-// Sign-in screens and the 404 page, rendered by the real app.
+// The landing page, the sign-in screens and the 404 page, rendered by the real app.
 const meta = {
   title: 'Telas/Acesso',
   component: Screen,
@@ -40,6 +40,20 @@ async function reachPasswordStep(canvas: Canvas) {
   await userEvent.click(canvas.getByRole('button', { name: 'Verificar código' }));
   return canvas.findByLabelText('Nova senha', {}, WAIT);
 }
+
+/** The landing page at the root, with the example hub; its states are in Landing's stories. */
+export const LandingPage: Story = {
+  name: 'Landing page',
+  args: { url: '/' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { level: 1 })).toHaveTextContent(
+      'Construa o seu legado.',
+    );
+    await userEvent.click(canvas.getAllByRole('link', { name: 'Entrar no hub' })[0]);
+    await expect(await canvas.findByLabelText('E-mail')).toBeVisible();
+  },
+};
 
 export const Entrar: Story = { name: 'Entrar', args: { url: '/entrar' } };
 

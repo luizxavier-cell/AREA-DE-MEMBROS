@@ -4,7 +4,7 @@
 //
 // Pure — no I/O — so the server (src/server/backend.ts) and the unit tests
 // share it. Only the fields used here are typed; the API sends more.
-import type { Course, CourseIcon, Lesson, Progress } from './types';
+import type { Course, CourseIcon, HubCourse, Lesson, Progress } from './types';
 import { platform } from './config';
 
 export type ApiAsset = {
@@ -24,6 +24,9 @@ export type ApiTrail = {
   description: string | null;
   banner_asset: ApiAsset | null;
   published_at: string | null;
+  /** In the feed: how many videos the trail has, and what they run together. */
+  videos_count?: number;
+  duration_in_milliseconds?: number;
   /** The offer to a viewer without access; null when the member has it. */
   pricing: object | null;
 };
@@ -122,6 +125,15 @@ export function toCourse(trail: ApiTrail, videos: ApiVideo[]): Course {
     outcomes: [],
     updatedAt: trail.published_at ?? new Date(0).toISOString(),
     modules: [{ id: 'aulas', title: 'Aulas', lessons: videos.map(toLesson) }],
+  };
+}
+
+/** A trail as the landing page lists it: read from the feed alone, without its videos. */
+export function toHubCourse(trail: ApiTrail): HubCourse {
+  return {
+    course: toCourse(trail, []),
+    lessonCount: trail.videos_count ?? 0,
+    durationSec: Math.round((trail.duration_in_milliseconds ?? 0) / 1000),
   };
 }
 

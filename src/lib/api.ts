@@ -2,7 +2,7 @@
 // para ler e gravar dados.
 //
 // Cursos (as trilhas do CreatorChannel), aulas (os vídeos de cada trilha), o
-// progresso e o login vêm do backend por um BFF: cada função abaixo marcada
+// progresso, a foto de perfil do criador e o login vêm do backend por um BFF: cada função abaixo marcada
 // 'use server' roda no servidor deste app (src/server/backend.ts), que chama
 // a API como o domain user logado. O navegador nunca fala com a API.
 // O resto ainda lê src/lib/mock-data.ts e vive em memória.
@@ -13,7 +13,7 @@ import { query, revalidate } from '@solidjs/router';
 
 import * as backend from '../server/backend';
 import * as data from './mock-data';
-import type { ChatMessage, Course, Member } from './types';
+import type { ChatMessage, Course, Hub, Member } from './types';
 
 let member = data.member;
 let chatMessages = data.chatMessages;
@@ -50,6 +50,25 @@ export const getLessonVideoUrl = query(
   },
   'lesson-video-url',
 );
+
+/**
+ * The creator's profile photo: the CreatorChannel's own, so one the creator
+ * changes there shows here too. Null when the channel has none.
+ */
+export const getCreatorPhoto = query(async (): Promise<string | null> => {
+  'use server';
+  return backend.creatorPhotoUrl();
+}, 'creator-photo');
+
+/**
+ * What the landing page shows of the CreatorChannel: who runs the hub
+ * (name, bio, photo), the banner and the courses. Public: read without a
+ * member. Follows the channel like the photo above.
+ */
+export const getHub = query(async (): Promise<Hub> => {
+  'use server';
+  return backend.readHub();
+}, 'hub');
 
 export const getAnnouncements = query(async () => clone(data.announcements), 'announcements');
 

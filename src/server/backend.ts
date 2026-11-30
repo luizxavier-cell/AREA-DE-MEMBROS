@@ -7,15 +7,17 @@
 // src/stories/mock-backend.ts, which serves the example data instead.
 import { getRequestEvent, respond } from '@solidjs/web';
 
+import { bannerUrl, profilePhotoUrl, toHubMentor, type ApiChannel } from '../lib/channel';
 import {
   toCourse,
+  toHubCourse,
   toProgress,
   type ApiPage,
   type ApiTrail,
   type ApiVideo,
   type ApiWatchHistoryEntry,
 } from '../lib/trails';
-import type { Course, Progress } from '../lib/types';
+import type { Course, Hub, Progress } from '../lib/types';
 import { ApiError, api, creatorChannelId, endSession, storeTokens, type ApiTokens } from './lucky';
 
 type Catalog = { trail: ApiTrail; videos: ApiVideo[] }[];
@@ -24,6 +26,8 @@ declare module '@solidjs/web' {
   interface RequestEventLocals {
     /** The trails and their videos, read once per request (see `catalog`). */
     catalog?: Promise<Catalog>;
+    /** The channel's public page, read once per request (see `channelPage`). */
+    channel?: Promise<ApiChannel>;
   }
 }
 
@@ -35,12 +39,14 @@ async function all<K extends string, T>(
   path: string,
   key: K,
   query: Record<string, string> = {},
+  auth = true,
 ): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | undefined;
   do {
     const page = await api<ApiPage<K, T>>(path, {
       query: { ...query, limit: PAGE_LIMIT, cursor },
+      auth,
     });
     items.push(...page[key]);
     cursor = page.has_more && page.next_cursor ? page.next_cursor : undefined;
@@ -108,6 +114,56 @@ async function watchHistory(): Promise<ApiWatchHistoryEntry[]> {
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return [];
     throw error;
+  }
+}
+
+/**
+ * The channel's public page (its brand: name, bio, profile photo, banner),
+ * read from the API on every request, so what the creator changes there
+ * shows here on the next load (the API drops its cached page when the brand
+ * changes). The page is public: no member token goes with the call.
+ */
+function channelPage(): Promise<ApiChannel> {
+  const locals = getRequestEvent()!.locals;
+  locals.channel ??= api<ApiChannel>(`/creator_channels/${creatorChannelId()}`, { auth: false });
+  return locals.channel;
+}
+
+/** The creator's profile photo: the channel's `profile_asset`. Null without a photo. */
+export async function creatorPhotoUrl(): Promise<string | null> {
+  try {
+    return profilePhotoUrl(await channelPage());
+  } catch (error) {
+    if (missing(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * What the landing page shows of the channel: its brand and its trails, as
+ * any visitor may read them. The page has to open whatever happens to the
+ * API, so a failure is logged and answers an empty hub, which the page
+ * renders without those sections.
+ */
+export async function readHub(): Promise<Hub> {
+  try {
+    const [channel, trails] = await Promise.all([
+      channelPage(),
+      all<'trails', ApiTrail>(
+        `/feed/${creatorChannelId()}/trails`,
+        'trails',
+        { sort: 'oldest' },
+        false,
+      ),
+    ]);
+    return {
+      mentor: toHubMentor(channel),
+      bannerUrl: bannerUrl(channel),
+      courses: trails.map(toHubCourse),
+    };
+  } catch (error) {
+    console.error('hub: could not read the channel from the API', error);
+    return { mentor: null, courses: [] };
   }
 }
 

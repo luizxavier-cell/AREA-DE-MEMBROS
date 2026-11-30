@@ -103,6 +103,37 @@
   --sidebar-ring: oklch(0.62 0.1 252);
 }
 
+/*
+ * Landing page (src/components/landing.tsx): identidade própria, diferente da
+ * plataforma. Tema espacial, sempre escuro: azul profundo quase preto como
+ * base e ciano gelo como cor de ação. Troca só os tokens, então
+ * botões, links e foco dos componentes acompanham dentro dela. `.paper` é a
+ * seção clara ("luz da lua") que quebra o ritmo das escuras.
+ */
+.dark.luxe {
+  --background: oklch(0.115 0.045 262);
+  --foreground: oklch(0.96 0.012 255);
+  --card: oklch(0.17 0.055 262);
+  --card-foreground: oklch(0.96 0.012 255);
+  --muted-foreground: oklch(0.79 0.035 255);
+  --border: oklch(0.75 0.1 255 / 20%);
+  --primary: oklch(0.84 0.115 212);
+  --primary-foreground: oklch(0.17 0.05 262);
+  --brand-from: oklch(0.87 0.11 205);
+  --brand-to: oklch(0.7 0.15 258);
+  --ring: oklch(0.84 0.115 212);
+}
+
+.luxe .paper {
+  --background: oklch(0.96 0.014 250);
+  --foreground: oklch(0.2 0.05 262);
+  --card: oklch(0.99 0.006 250);
+  --card-foreground: oklch(0.2 0.05 262);
+  --muted-foreground: oklch(0.43 0.05 260);
+  --border: oklch(0 0 0 / 13%);
+  --primary: oklch(0.45 0.17 258);
+}
+
 @theme inline {
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
@@ -159,6 +190,137 @@
 
 /* Horizontal rails scroll by touch, trackpad or the arrow buttons; the bar
    itself would only add noise under the covers. */
+/*
+ * Movimento da landing page (src/components/motion.tsx). Por decisão do dono
+ * do produto ele roda também com "reduzir movimento" ligado no sistema: nada
+ * aqui consulta prefers-reduced-motion.
+ */
+
+/* Faixa de palavras: o conteúdo vem duplicado e anda metade. */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@utility marquee {
+  animation: marquee 48s linear infinite;
+}
+
+/* Etiquetas que flutuam ao lado da janela do hero. */
+@keyframes float {
+  from {
+    translate: 0 -7px;
+  }
+  to {
+    translate: 0 7px;
+  }
+}
+
+@utility float {
+  animation: float 4.5s ease-in-out infinite alternate;
+}
+
+/* O brilho sob o botão principal respira. */
+@keyframes glow {
+  from {
+    box-shadow: 0 8px 36px -12px var(--primary);
+  }
+  to {
+    box-shadow: 0 8px 56px -4px var(--primary);
+  }
+}
+
+@utility glow {
+  animation: glow 2.4s ease-in-out infinite alternate;
+}
+
+/* A superfície de um planeta desliza de lado: ele parece girar. */
+@keyframes planet-spin {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@utility planet-spin {
+  animation: planet-spin 60s linear infinite;
+}
+
+/* Uma lua dá a volta no seu planeta. */
+@keyframes orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@utility orbit {
+  animation: orbit 26s linear infinite;
+}
+
+/* O astronauta à deriva: sobe, desce e gira de leve. */
+@keyframes drift {
+  from {
+    translate: 0 -12px;
+    rotate: -7deg;
+  }
+  to {
+    translate: 0 14px;
+    rotate: 5deg;
+  }
+}
+
+@utility drift {
+  animation: drift 7s ease-in-out infinite alternate;
+}
+
+/* O foguete da marca: balança em 3D enquanto sobe para a direita. */
+@keyframes rocket-sway {
+  from {
+    transform: perspective(160px) rotate(40deg) rotateY(-34deg) translateY(1.5px);
+  }
+  to {
+    transform: perspective(160px) rotate(48deg) rotateY(34deg) translateY(-1.5px);
+  }
+}
+
+@utility rocket-sway {
+  animation: rocket-sway 2.6s ease-in-out infinite alternate;
+}
+
+/* A chama do foguete tremula. */
+@keyframes flame {
+  from {
+    transform: scaleY(0.7);
+    opacity: 0.75;
+  }
+  to {
+    transform: scaleY(1.2);
+    opacity: 1;
+  }
+}
+
+@utility flame {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: flame 0.14s ease-in-out infinite alternate;
+}
+
+/* `reveal()`: o elemento sobe para o lugar na primeira vez que entra na tela.
+   "waiting" esconde sem transição; "shown" volta com ela. */
+[data-reveal] {
+  transition:
+    opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms),
+    translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms),
+    filter 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms);
+}
+
+[data-reveal='waiting'] {
+  opacity: 0;
+  translate: 0 2.5rem;
+  filter: blur(8px);
+  transition: none;
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {

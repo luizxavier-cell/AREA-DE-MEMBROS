@@ -32,5 +32,8 @@ export default {
   },
   client: {
     VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), 'Scale Legacy'),
+    // Where the landing page's main button sends a visitor to buy access
+    // (the checkout page). Without it the button leads to the sign-in page.
+    VITE_CHECKOUT_URL: v.optional(v.pipe(v.string(), v.url())),
   },
 };

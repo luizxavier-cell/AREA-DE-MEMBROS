@@ -34,7 +34,7 @@ export const Avatars: Story = {
   render: () => (
     <div class="flex items-center gap-3">
       <Avatar name="Ana Beatriz Souza" />
-      <Avatar name="Marina Duarte" class="size-10" fallbackClass="bg-primary/10 text-primary" />
+      <Avatar name="Luiz Xavier" class="size-10" fallbackClass="bg-primary/10 text-primary" />
       <Avatar name="Rafael Lima" class="size-12 rounded-lg" fallbackClass="rounded-lg" />
     </div>
   ),

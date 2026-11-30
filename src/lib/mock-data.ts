@@ -48,6 +48,10 @@ export const member: Member = {
   memberSince: '2026-03-14',
 };
 
+/** The example creator's bio, as the channel's brand would send it. */
+export const mentorBio =
+  'Gestor de tráfego e mentor. Há anos à frente de contas de anúncios, ensina o método que usa no dia a dia: da estrutura da primeira campanha às decisões de escala.';
+
 /** Prototype values: any other password signs in, any other code is rejected. */
 export const mockAuth = { wrongPassword: 'senha-errada', resetCode: '123456' };
 
@@ -60,7 +64,7 @@ export const courses: Course[] = [
       'Um tour rápido pela área de membros: como os cursos estão organizados, onde encontrar os materiais, como participar das mentorias ao vivo e como montar o seu plano de estudos.',
     category: 'Boas-vindas',
     level: 'Todos os níveis',
-    instructor: 'Marina Duarte',
+    instructor: 'Luiz Xavier',
     hue: 230,
     icon: 'sparkles',
     access: 'liberado',
@@ -92,7 +96,7 @@ export const courses: Course[] = [
       'O programa principal da plataforma. Você vai do posicionamento à monetização com um método testado: definir nicho e persona, planejar conteúdo sem bloqueio criativo, produzir com o que já tem e transformar seguidores em clientes.',
     category: 'Conteúdo',
     level: 'Iniciante',
-    instructor: 'Marina Duarte',
+    instructor: 'Luiz Xavier',
     hue: 245,
     icon: 'rocket',
     access: 'liberado',
@@ -227,14 +231,14 @@ export const courses: Course[] = [
     title: 'Mentorias ao Vivo',
     subtitle: 'Gravações dos encontros mensais, com perguntas e respostas.',
     description:
-      'Todo mês a Marina responde dúvidas, analisa perfis e traz bastidores. Aqui ficam as gravações completas de cada encontro.',
+      'Todo mês o Luiz responde dúvidas, analisa perfis e traz bastidores. Aqui ficam as gravações completas de cada encontro.',
     category: 'Ao vivo',
     level: 'Todos os níveis',
-    instructor: 'Marina Duarte',
+    instructor: 'Luiz Xavier',
     hue: 340,
     icon: 'radio',
     access: 'liberado',
-    outcomes: ['Tirar dúvidas direto com a mentora', 'Aprender com a análise de outros perfis'],
+    outcomes: ['Tirar dúvidas direto com o mentor', 'Aprender com a análise de outros perfis'],
     updatedAt: '2026-10-22',
     modules: [
       {
@@ -268,7 +272,7 @@ export const courses: Course[] = [
       'Um mini-curso direto ao ponto sobre a primeira impressão do seu perfil: nome, bio, link e destaques.',
     category: 'Posicionamento',
     level: 'Iniciante',
-    instructor: 'Marina Duarte',
+    instructor: 'Luiz Xavier',
     hue: 160,
     icon: 'badge-check',
     access: 'liberado',
@@ -296,7 +300,7 @@ export const courses: Course[] = [
       'Arquivos editáveis para acelerar o seu dia a dia. Baixe, duplique e adapte à sua marca.',
     category: 'Bônus',
     level: 'Todos os níveis',
-    instructor: 'Marina Duarte',
+    instructor: 'Luiz Xavier',
     hue: 40,
     icon: 'gift',
     access: 'liberado',
@@ -335,7 +339,7 @@ export const courses: Course[] = [
       'Autoconhecimento, identidade e autoridade: os três pilares de uma marca pessoal que as pessoas reconhecem e recomendam.',
     category: 'Posicionamento',
     level: 'Iniciante',
-    instructor: 'Marina Duarte',
+    instructor: 'Luiz Xavier',
     hue: 18,
     icon: 'fingerprint',
     access: 'liberado',
@@ -383,7 +387,7 @@ export const courses: Course[] = [
       'Funis, lançamentos, recorrência e gestão: a estrutura de negócio por trás de criadores que vivem do próprio conteúdo.',
     category: 'Negócios',
     level: 'Avançado',
-    instructor: 'Marina Duarte',
+    instructor: 'Luiz Xavier',
     hue: 48,
     icon: 'briefcase',
     access: 'bloqueado',
@@ -502,7 +506,7 @@ export const nextLive: LiveEvent = {
   title: 'Mentoria #11 — Metas para 2027',
   startsAt: '2026-11-18T20:00:00-03:00',
   durationMin: 90,
-  host: 'Marina Duarte',
+  host: 'Luiz Xavier',
   joinUrl: '#',
 };
 
@@ -516,7 +520,7 @@ export const chatMessages: ChatMessage[] = [
   {
     id: 'msg-2',
     from: 'member',
-    text: 'Oi, Marina! Adorei.',
+    text: 'Oi, Luiz! Adorei.',
     sentAt: '2026-11-09T14:10:00-03:00',
   },
   {

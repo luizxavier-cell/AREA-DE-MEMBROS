@@ -9,6 +9,7 @@ declare module 'virtual:solid-env/client' {
     : string;
   const env: {
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
+    readonly "VITE_CHECKOUT_URL": __Out<__Schema["client"]["VITE_CHECKOUT_URL"]>;
   };
   export { env };
   export default env;
@@ -25,6 +26,7 @@ declare module 'virtual:solid-env/server' {
     readonly "CREATOR_CHANNEL_ID": __Out<__Schema["server"]["CREATOR_CHANNEL_ID"]>;
     readonly "CHANNEL_API_TOKEN": __Out<__Schema["server"]["CHANNEL_API_TOKEN"]>;
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
+    readonly "VITE_CHECKOUT_URL": __Out<__Schema["client"]["VITE_CHECKOUT_URL"]>;
   };
   export { env };
   export default env;

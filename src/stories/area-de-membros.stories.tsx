@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from 'storybook-solidjs-vite';
 import { expect, waitFor } from 'storybook/test';
 
-import { seedProgress } from './mock-backend';
+import { seedCreatorPhoto, seedProgress } from './mock-backend';
 import { platform } from '../lib/config';
 import { Screen } from './screen';
 
@@ -22,13 +22,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Inicio: Story = { name: 'Início', args: { url: '/' } };
+export const Inicio: Story = { name: 'Início', args: { url: '/inicio' } };
 
 // A member who hasn't opened any lesson yet: no "Continuar assistindo", and the
 // billboard invites them to start. Restores the seed progress on the way out.
 export const InicioAlunoNovo: Story = {
   name: 'Início — aluno novo',
-  args: { url: '/' },
+  args: { url: '/inicio' },
   beforeEach: () => {
     seedProgress({ completed: [], lastLesson: {} });
     return () => seedProgress();
@@ -69,13 +69,35 @@ export const CursoNaoEncontrado: Story = {
 
 export const MinhaConta: Story = { name: 'Minha conta', args: { url: '/conta' } };
 
-export const Chat: Story = { name: 'Chat', args: { url: '/chat' } };
+// The creator's photo is the CreatorChannel's profile photo.
+export const Chat: Story = {
+  name: 'Chat',
+  args: { url: '/chat' },
+  play: async ({ canvas }) => {
+    const photo = await canvas.findByRole('img', { name: platform.creator.name });
+    await waitFor(() => expect((photo as HTMLImageElement).naturalWidth).toBeGreaterThan(0));
+  },
+};
+
+// A channel with no profile photo: the avatar shows the creator's initials.
+export const ChatSemFoto: Story = {
+  name: 'Chat — criador sem foto',
+  args: { url: '/chat' },
+  beforeEach: () => {
+    seedCreatorPhoto(null);
+    return () => seedCreatorPhoto();
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByRole('heading', { name: platform.creator.name });
+    await expect(canvas.queryByRole('img', { name: platform.creator.name })).toBeNull();
+  },
+};
 
 export const Ajuda: Story = { name: 'Ajuda', args: { url: '/ajuda' } };
 
 export const InicioCelular: Story = {
   name: 'Início — celular',
-  args: { url: '/' },
+  args: { url: '/inicio' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
 };
 
@@ -83,7 +105,7 @@ export const InicioCelular: Story = {
 // the field holds text, but the home link keeps it as its accessible name.
 export const InicioCelularBuscando: Story = {
   name: 'Início — celular, buscando',
-  args: { url: '/' },
+  args: { url: '/inicio' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
   play: async ({ canvas, userEvent }) => {
     const brand = await canvas.findByText(platform.name, { selector: 'header a span' });

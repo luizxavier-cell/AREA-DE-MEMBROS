@@ -291,7 +291,7 @@ const notificationOptions = [
   },
   {
     id: 'avisos',
-    label: 'Avisos da criadora',
+    label: 'Avisos do mentor',
     description: 'Comunicados importantes sobre a plataforma.',
     on: true,
   },

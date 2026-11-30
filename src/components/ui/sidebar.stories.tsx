@@ -66,7 +66,7 @@ export const Shell: Story = {
                 </span>
                 <span class="grid flex-1 text-left text-sm leading-tight">
                   <span class="truncate font-semibold">Scale Legacy</span>
-                  <span class="truncate text-xs text-muted-foreground">com Marina Duarte</span>
+                  <span class="truncate text-xs text-muted-foreground">com Luiz Xavier</span>
                 </span>
               </SidebarMenuButton>
             </SidebarMenuItem>

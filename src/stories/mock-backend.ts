@@ -5,11 +5,14 @@
 // revalidate the progress themselves, as the server function call does in the app.
 import { revalidate } from '@solidjs/router';
 
+import creatorPhoto from '../assets/auth-panel.jpg?w=160&h=160&fit=cover&format=jpg&as=picture';
+import { platform } from '../lib/config';
 import * as data from '../lib/mock-data';
 import { lessonKey } from '../lib/progress';
-import type { Course, Progress } from '../lib/types';
+import type { Course, Hub, Progress } from '../lib/types';
 
 let progress = data.initialProgress();
+let photoUrl: string | null = creatorPhoto.img.src;
 
 const clone = <T>(value: T): T => structuredClone(value);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,6 +24,38 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function seedProgress(next: Progress = data.initialProgress()) {
   progress = clone(next);
   revalidate('progress');
+}
+
+/**
+ * Swaps the creator's profile photo, e.g. null for a channel without one.
+ * No argument restores the example photo.
+ */
+export function seedCreatorPhoto(next: string | null = creatorPhoto.img.src) {
+  photoUrl = next;
+  revalidate('creator-photo');
+}
+
+export async function creatorPhotoUrl(): Promise<string | null> {
+  return photoUrl;
+}
+
+/** The example hub: the example creator and every example course. */
+export async function readHub(): Promise<Hub> {
+  return {
+    mentor: {
+      name: platform.creator.name,
+      bio: data.mentorBio,
+      photoUrl: photoUrl ?? undefined,
+    },
+    courses: clone(data.courses).map((course) => {
+      const lessons = course.modules.flatMap((module) => module.lessons);
+      return {
+        course,
+        lessonCount: lessons.length,
+        durationSec: lessons.reduce((total, lesson) => total + lesson.durationSec, 0),
+      };
+    }),
+  };
 }
 
 export async function listCourses(): Promise<Course[]> {

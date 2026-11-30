@@ -44,7 +44,7 @@ export function DesktopSidebar() {
       class="desktop-rail fixed inset-y-0 left-0 z-40 hidden flex-col bg-background px-3 py-4 md:flex"
     >
       <a
-        href={String(paths())}
+        href={String(paths.inicio())}
         class="flex h-12 items-center gap-3 rounded-lg px-2 font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">

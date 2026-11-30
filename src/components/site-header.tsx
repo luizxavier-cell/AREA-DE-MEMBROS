@@ -38,7 +38,7 @@ const CHAT_LINK_STATE = JSON.stringify({ fromApp: true });
 
 /** The main sections: the desktop sidebar's links and the phone's tabs. */
 export const navLinks = () => [
-  { label: 'Início', href: String(paths()), icon: House },
+  { label: 'Início', href: String(paths.inicio()), icon: House },
   { label: 'Meus cursos', href: String(paths.cursos()), icon: BookOpen },
   { label: 'Ajuda', href: String(paths.ajuda()), icon: CircleQuestionMark },
   { label: 'Chat', href: String(paths.chat()), icon: MessageCircle, linkState: CHAT_LINK_STATE },
@@ -70,7 +70,7 @@ export function SiteHeader() {
     >
       <div class="group/bar flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-12">
         <a
-          href={String(paths())}
+          href={String(paths.inicio())}
           class="mr-2 flex min-w-0 items-center gap-2.5 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">

@@ -80,6 +80,23 @@ export type Member = {
   memberSince: string;
 };
 
+/** Who runs the hub, on the landing page: the CreatorChannel's brand. */
+export type HubMentor = { name: string; bio: string; photoUrl?: string };
+
+/** A course on the landing page: read without a member, so with no lessons. */
+export type HubCourse = { course: Course; lessonCount: number; durationSec: number };
+
+/**
+ * What the landing page shows of the channel. `mentor` is null (and
+ * `courses` empty) when the API could not be read: the page still sells.
+ */
+export type Hub = {
+  mentor: HubMentor | null;
+  /** The channel's banner: the picture the page opens with. */
+  bannerUrl?: string;
+  courses: HubCourse[];
+};
+
 export type Progress = {
   /** Completed lessons as "courseId/lessonId". */
   completed: string[];

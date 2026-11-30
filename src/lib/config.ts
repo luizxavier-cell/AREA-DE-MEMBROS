@@ -5,9 +5,11 @@ import { env } from 'virtual:solid-env/client';
 
 export const platform = {
   name: env.VITE_APP_NAME,
+  /** The checkout page the landing page sells to; undefined until set. */
+  checkoutUrl: env.VITE_CHECKOUT_URL,
   creator: {
-    name: 'Marina Duarte',
-    role: 'Criadora de conteúdo e mentora',
+    name: 'Luiz Xavier',
+    role: 'Gestor de tráfego e mentor',
   },
   supportEmail: 'suporte@exemplo.com',
 } as const;

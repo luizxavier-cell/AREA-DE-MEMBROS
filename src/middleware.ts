@@ -14,14 +14,18 @@ import routes from 'virtual:file-routes';
 
 import { ensureFreshTokens } from './server/lucky';
 
-/** Pages a signed-out visitor may open. */
-const PUBLIC_PAGES = ['/entrar', '/recuperar-senha'];
+/** Pages a signed-out visitor may open. `/` is the landing page. */
+const PUBLIC_PAGES = ['/', '/entrar', '/recuperar-senha'];
+
+/** Where a member lands: the landing page sells what they already have. */
+const MEMBERS_HOME = '/inicio';
 
 /**
  * The BFF's session gate. Before anything renders (so a new cookie still
  * makes it into the response head) it refreshes the member's API tokens
  * when they are about to expire. Then a page load outside PUBLIC_PAGES
- * without a session redirects to `/entrar`.
+ * without a session redirects to `/entrar`, and a member who opens the
+ * landing page goes to their home instead.
  *
  * Server function calls pass through with whatever session they have; the
  * API's own 401 sends the member to `/entrar` from there (src/server/lucky.ts).
@@ -36,6 +40,9 @@ const session: StartMiddleware = async (event, next) => {
   if (isPage && !signedIn && !PUBLIC_PAGES.includes(pathname)) {
     // The status and the cookie written above land on this response too.
     return new Response(null, { status: 302, headers: { location: '/entrar' } });
+  }
+  if (isPage && signedIn && pathname === '/') {
+    return new Response(null, { status: 302, headers: { location: MEMBERS_HOME } });
   }
   return next();
 };

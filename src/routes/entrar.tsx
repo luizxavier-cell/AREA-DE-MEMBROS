@@ -53,7 +53,7 @@ export default function SignInPage() {
       form.querySelector<HTMLInputElement>('#senha')?.focus();
       return;
     }
-    navigate(String(paths()), { replace: true });
+    navigate(String(paths.inicio()), { replace: true });
   };
 
   return (
