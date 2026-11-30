@@ -503,21 +503,9 @@ function Hero(props: LandingProps) {
       <div class={cn(section, 'pt-14 text-center sm:pt-28')}>
         {/* On small screens the astronaut floats above the opening lines. */}
         <Astronaut class="drift mx-auto mb-8 w-24 xl:hidden" />
-        <p
-          class={cn(
-            enter,
-            'mx-auto flex w-fit items-center gap-2.5 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[0.6875rem] font-medium tracking-[0.12em] uppercase sm:text-xs sm:tracking-[0.18em]',
-          )}
-        >
-          <span class="relative flex size-1.5">
-            <span class="absolute inline-flex size-full animate-ping rounded-full bg-primary" />
-            <span class="relative size-1.5 rounded-full bg-primary" />
-          </span>
-          Cursos e mentorias de tráfego pago
-        </p>
         <h1
           id="titulo"
-          class="mx-auto mt-8 max-w-4xl text-5xl leading-none font-light tracking-tighter text-balance sm:text-7xl lg:text-[5.5rem]"
+          class="mx-auto max-w-4xl text-5xl leading-none font-light tracking-tighter text-balance sm:text-7xl lg:text-[5.5rem]"
         >
           {/* Word by word; the spaces stay text, so the heading reads as one sentence. */}
           <For each={HEADLINE}>
