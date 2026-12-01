@@ -1,4 +1,4 @@
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
   ArrowRight,
@@ -14,19 +14,13 @@ import {
 
 import { platform } from '../lib/config';
 import type { Hub, HubCourse, HubMentor } from '../lib/types';
-import { cn, formatDuration, initials } from '../lib/utils';
+import { cn, initials } from '../lib/utils';
 import { paths } from '../router';
 import { CourseCover } from './course-cover';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 import { buttonVariants } from './ui/button';
 import { Icon } from './ui/icon';
-import {
-  CountUp,
-  createPointerLight,
-  createPointerParallax,
-  createScrollDistance,
-  reveal,
-} from './motion';
+import { createPointerLight, createPointerParallax, createScrollDistance, reveal } from './motion';
 import { SiteFooter } from './site-footer';
 import { Astronaut, Planet, Starfield } from './space';
 import { Wordmark } from './wordmark';
@@ -73,7 +67,6 @@ type LandingProps = {
 };
 
 export function Landing(props: LandingProps) {
-
   return (
     <div class="dark luxe relative isolate flex min-h-svh flex-col overflow-x-clip bg-background text-foreground">
       <Starfield />
@@ -598,20 +591,15 @@ function Marquee() {
 /**
  * What is in the hub today, in large figures over the channel's banner (the
  * creator's own picture). Without a banner the figures stand on the page;
- * without courses there is nothing to count and the section is left out.
+ * without lessons the section is left out.
+ *
+ * The figures are dashes for now: the hub's catalog is still the example one,
+ * and its totals would sell content that is not there yet. Once the real
+ * courses are in, count them again (`CountUp` in ./motion counts up to a value).
  */
 function Numbers(props: { hub: Hub }) {
-  const totals = createMemo(() => {
-    const courses = props.hub.courses;
-    return {
-      courses: courses.length,
-      lessons: courses.reduce((total, entry) => total + entry.lessonCount, 0),
-      seconds: courses.reduce((total, entry) => total + entry.durationSec, 0),
-    };
-  });
-
   return (
-    <Show when={totals().lessons > 0}>
+    <Show when={props.hub.courses.some((entry) => entry.lessonCount > 0)}>
       <section class="relative isolate overflow-hidden" aria-labelledby="numeros">
         <Show when={props.hub.bannerUrl}>
           {(src) => (
@@ -630,9 +618,9 @@ function Numbers(props: { hub: Hub }) {
             </h2>
           </div>
           <dl class="mt-14 flex flex-wrap gap-x-16 gap-y-10">
-            <Stat value={totals().courses} label={totals().courses === 1 ? 'curso' : 'cursos'} />
-            <Stat value={totals().lessons} label={totals().lessons === 1 ? 'aula' : 'aulas'} />
-            <Stat value={totals().seconds} format={formatDuration} label="de conteúdo" />
+            <Stat value="-" label="cursos" />
+            <Stat value="--" label="aulas" />
+            <Stat value="--" label="de conteúdo" />
           </dl>
         </div>
       </section>
@@ -640,12 +628,12 @@ function Numbers(props: { hub: Hub }) {
   );
 }
 
-function Stat(props: { value: number; label: string; format?: (value: number) => string }) {
+function Stat(props: { value: string; label: string }) {
   return (
     <div ref={reveal()} class="flex flex-col-reverse gap-2">
       <dt class="text-sm tracking-[0.18em] text-foreground/75 uppercase">{props.label}</dt>
       <dd class="text-6xl leading-none font-extralight tracking-tighter tabular-nums sm:text-8xl">
-        <CountUp value={props.value} format={props.format} />
+        {props.value}
       </dd>
     </div>
   );
