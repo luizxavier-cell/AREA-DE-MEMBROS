@@ -29,6 +29,11 @@ export interface SessionData {
   refreshToken?: string;
   /** When the access token expires, in epoch milliseconds. */
   accessExpiresAt?: number;
+  /**
+   * The member still has the placeholder username a Google sign-up gets, so
+   * every page sends them to make their own first (src/middleware.ts).
+   */
+  needsUsername?: boolean;
 }
 
 const MAX_AGE = 60 * 60 * 24 * 7; // seconds — drives cookie Max-Age AND the enforced expiry
@@ -47,13 +52,22 @@ if (secrets.length === 0) {
   );
 }
 
-const cookie = createCookie('session', {
-  secrets,
-  httpOnly: true, // explicit: @remix-run/cookie defaults httpOnly/secure to FALSE
-  secure: true,
-  sameSite: 'Lax',
-  maxAge: MAX_AGE,
-});
+/**
+ * A cookie signed with the session's secrets (rotation included), httpOnly
+ * and Secure. `Lax` is what lets it come back on a top-level navigation from
+ * another site, as a sign-in's return from Google does.
+ */
+export function signedCookie(name: string, options: { maxAge: number; path?: string }) {
+  return createCookie(name, {
+    secrets,
+    httpOnly: true, // explicit: @remix-run/cookie defaults httpOnly/secure to FALSE
+    secure: true,
+    sameSite: 'Lax',
+    ...options,
+  });
+}
+
+const cookie = signedCookie('session', { maxAge: MAX_AGE });
 
 function event(): RequestEvent & { response: ResponseStub } {
   const e = getRequestEvent();
@@ -96,8 +110,5 @@ export async function setSession(data: SessionData): Promise<void> {
 
 /** Expires the session cookie on the outgoing response. */
 export async function clearSession(): Promise<void> {
-  event().response.headers.append(
-    'set-cookie',
-    await cookie.serialize('', { maxAge: 0 }),
-  );
+  event().response.headers.append('set-cookie', await cookie.serialize('', { maxAge: 0 }));
 }

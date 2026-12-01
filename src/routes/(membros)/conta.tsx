@@ -18,13 +18,22 @@ import { Input, Label, Switch, Textarea } from '../../components/ui/form';
 import { Icon } from '../../components/ui/icon';
 import { Avatar, Separator } from '../../components/ui/misc';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
-import { getMember, updateProfile } from '../../lib/api';
+import {
+  getMember,
+  getNotificationSettings,
+  saveNotificationSettings,
+  updateProfile,
+} from '../../lib/api';
 import { platform } from '../../lib/config';
+import { NOTIFICATION_GROUPS, groupOn, mutedKinds } from '../../lib/notifications';
 import { getThemePreference, setThemePreference, type ThemePreference } from '../../lib/theme';
 import { formatDate } from '../../lib/utils';
 
 export const route = {
-  preload: () => void getMember(),
+  preload: () => {
+    void getMember();
+    void getNotificationSettings();
+  },
 } satisfies RouteDefinition;
 
 export default function AccountPage() {
@@ -276,65 +285,62 @@ function SecuritySection() {
   );
 }
 
-const notificationOptions = [
-  {
-    id: 'novas-aulas',
-    label: 'Novas aulas e módulos',
-    description: 'Aviso quando um conteúdo novo for liberado.',
-    on: true,
-  },
-  {
-    id: 'ao-vivo',
-    label: 'Lembretes de mentorias ao vivo',
-    description: 'Um dia antes e uma hora antes de cada encontro.',
-    on: true,
-  },
-  {
-    id: 'avisos',
-    label: 'Avisos do mentor',
-    description: 'Comunicados importantes sobre a plataforma.',
-    on: true,
-  },
-  {
-    id: 'resumo',
-    label: 'Resumo semanal',
-    description: 'Seu progresso da semana e sugestões do que estudar.',
-    on: false,
-  },
-];
-
+/**
+ * What the bell tells the member about, by the kinds the API lets them turn
+ * off (`muted_kinds`): a group's switch off mutes all of its kinds.
+ */
 function NotificationsSection() {
+  const settings = createMemo(() => getNotificationSettings());
   const [saved, setSaved] = createSignal(false);
+  const [saving, setSaving] = createSignal(false);
+
+  const save = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const off = NOTIFICATION_GROUPS.filter((group) => data.get(group.id) !== 'on').map(
+      (group) => group.id,
+    );
+    setSaving(true);
+    await saveNotificationSettings(mutedKinds(off));
+    setSaving(false);
+    setSaved(true);
+  };
+
   return (
     <Card class="max-w-2xl">
-      <CardHeader>
-        <CardTitle>Notificações por e-mail</CardTitle>
-        <CardDescription>Escolha o que você quer receber.</CardDescription>
-      </CardHeader>
-      <CardContent class="divide-y">
-        <For each={notificationOptions}>
-          {(option) => (
-            <div class="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
-              <div class="space-y-1">
-                <Label for={`notif-${option.id}`}>{option.label}</Label>
-                <p id={`notif-${option.id}-desc`} class="text-sm text-muted-foreground">
-                  {option.description}
-                </p>
+      <form onSubmit={save} class="contents">
+        <CardHeader>
+          <CardTitle>Notificações</CardTitle>
+          <CardDescription>Escolha sobre o que o sino avisa você.</CardDescription>
+        </CardHeader>
+        <CardContent class="divide-y">
+          <For each={NOTIFICATION_GROUPS}>
+            {(group) => (
+              <div class="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+                <div class="space-y-1">
+                  <Label for={`notif-${group.id}`}>{group.label}</Label>
+                  <p id={`notif-${group.id}-desc`} class="text-sm text-muted-foreground">
+                    {group.description}
+                  </p>
+                </div>
+                <Switch
+                  id={`notif-${group.id}`}
+                  name={group.id}
+                  aria-describedby={`notif-${group.id}-desc`}
+                  defaultChecked={groupOn(group.id, settings().muted)}
+                  onChange={() => setSaved(false)}
+                />
               </div>
-              <Switch
-                id={`notif-${option.id}`}
-                aria-describedby={`notif-${option.id}-desc`}
-                defaultChecked={option.on}
-                onChange={() => setSaved(false)}
-              />
-            </div>
-          )}
-        </For>
-      </CardContent>
-      <CardFooter class="justify-end gap-3 border-t">
-        <SavedMessage show={saved()}>Preferências salvas</SavedMessage>
-        <Button onClick={() => setSaved(true)}>Salvar preferências</Button>
-      </CardFooter>
+            )}
+          </For>
+        </CardContent>
+        <CardFooter class="justify-end gap-3 border-t">
+          <SavedMessage show={saved()}>Preferências salvas</SavedMessage>
+          <Button type="submit" disabled={saving()}>
+            {saving() ? 'Salvando…' : 'Salvar preferências'}
+          </Button>
+        </CardFooter>
+      </form>
     </Card>
   );
 }

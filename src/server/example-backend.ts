@@ -15,10 +15,26 @@ import { isServer, respond } from '@solidjs/web';
 import { platform } from '../lib/config';
 import * as data from '../lib/mock-data';
 import { lessonKey } from '../lib/progress';
-import type { Course, Hub, Progress } from '../lib/types';
+import type { CableTicket } from '../lib/cable';
+import { NOTIFICATION_GROUPS } from '../lib/notifications';
+import type {
+  Course,
+  Hub,
+  MemberNotification,
+  Notice,
+  NotificationSettings,
+  Notifications,
+  Progress,
+} from '../lib/types';
+import { usernameProblem } from '../lib/username';
+import type { GoogleSignIn, UsernameResult } from './backend';
 
 let progress = data.initialProgress();
 let photoUrl: string | null = data.creatorPhoto;
+let notices: Notice[] = structuredClone(data.notices);
+let unreadNotices = 2;
+let notifications: MemberNotification[] = structuredClone(data.notifications);
+let muted: string[] = [];
 
 const clone = <T>(value: T): T => structuredClone(value);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -113,4 +129,94 @@ export async function signIn(_email: string, password: string): Promise<boolean>
 /** Nothing to end: the example data needs no session. */
 export async function signOut() {
   return respond(null, { revalidate: '' });
+}
+
+/**
+ * No Google here: the sign-in comes straight back, as a new account would,
+ * so the demo walks on to making a username.
+ */
+export async function startGoogleSignIn(): Promise<string> {
+  return '/entrar-com-google/retorno?code=exemplo';
+}
+
+export async function finishGoogleSignIn(code: string | null): Promise<GoogleSignIn> {
+  return code ? 'nome-de-usuario' : 'recusado';
+}
+
+/** Every valid name is free but `mockAuth.takenUsername`. */
+export async function usernameAvailable(username: string): Promise<boolean> {
+  await wait(300);
+  return !usernameProblem(username) && username !== data.mockAuth.takenUsername;
+}
+
+export async function createUsername(username: string): Promise<UsernameResult> {
+  await wait(600);
+  if (usernameProblem(username)) return 'invalido';
+  return username === data.mockAuth.takenUsername ? 'em-uso' : 'feito';
+}
+
+/** Swaps the Creator's notices (and how many are unread); no argument restores the seed. */
+export function seedNotices(next: Notice[] = data.notices, unread = 2) {
+  notices = clone(next);
+  unreadNotices = unread;
+  revalidate('notices');
+  revalidate('unread-notices');
+}
+
+export async function readNotices(): Promise<Notice[]> {
+  return clone(notices);
+}
+
+export async function unreadNoticeCount(): Promise<number> {
+  return unreadNotices;
+}
+
+export async function markNoticesRead() {
+  unreadNotices = 0;
+  revalidate('unread-notices');
+  return respond(null, { revalidate: 'unread-notices' });
+}
+
+/** No socket here: the notices are what was loaded. */
+export async function noticesTicket(): Promise<CableTicket | null> {
+  return null;
+}
+
+/** Swaps the bell's notifications; no argument restores the seed. */
+export function seedNotifications(next: MemberNotification[] = data.notifications) {
+  notifications = clone(next);
+  revalidate('notifications');
+  revalidate('unread-notifications');
+}
+
+const unseen = () => notifications.filter((item) => !item.seen).length;
+
+export async function readNotifications(): Promise<Notifications> {
+  return { items: clone(notifications), unreadCount: unseen() };
+}
+
+export async function unreadNotificationCount(): Promise<number> {
+  return unseen();
+}
+
+export async function markNotificationsSeen() {
+  notifications = notifications.map((item) => ({ ...item, seen: true }));
+  revalidate('unread-notifications');
+  return respond(null, { revalidate: 'unread-notifications' });
+}
+
+export async function readNotificationSettings(): Promise<NotificationSettings> {
+  return { muted: [...muted] };
+}
+
+export async function saveNotificationSettings(next: string[]) {
+  await wait(400);
+  const named = new Set<string>(NOTIFICATION_GROUPS.flatMap((group) => [...group.kinds]));
+  muted = next.filter((kind) => named.has(kind));
+  revalidate('notification-settings');
+  return respond(null, { revalidate: 'notification-settings' });
+}
+
+export async function lessonHref(_videoId: string): Promise<string | null> {
+  return null;
 }

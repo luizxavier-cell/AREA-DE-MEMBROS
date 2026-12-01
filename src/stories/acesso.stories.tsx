@@ -4,7 +4,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { mockAuth } from '../lib/mock-data';
 import { Screen } from './screen';
 
-// The landing page, the sign-in screens and the 404 page, rendered by the real app.
+// The landing page, the sign-in screens (Google's return and the username a
+// Google sign-up creates included) and the 404 page, rendered by the real app.
 const meta = {
   title: 'Telas/Acesso',
   component: Screen,
@@ -99,6 +100,110 @@ export const EntrarComSucesso: Story = {
 export const EntrarCelular: Story = {
   name: 'Entrar — celular',
   args: { url: '/entrar' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+};
+
+/** "Entrar com Google" is a link to the server route that starts the sign-in, outside the router. */
+export const EntrarComGoogle: Story = {
+  name: 'Entrar — com Google',
+  args: { url: '/entrar' },
+  play: async ({ canvas }) => {
+    const google = await canvas.findByRole('link', { name: 'Entrar com Google' });
+    await expect(google).toHaveAttribute('href', '/entrar-com-google');
+    await expect(google).toHaveAttribute('rel', 'external');
+  },
+};
+
+/** Back from Google without a session: the visitor said no there. */
+export const EntrarGoogleCancelado: Story = {
+  name: 'Entrar — Google cancelado',
+  args: { url: '/entrar?erro=google-cancelado' },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'O login com o Google foi cancelado.',
+    );
+  },
+};
+
+/** Back from Google without a session: the code expired, or the API could not be reached. */
+export const EntrarGoogleFalhou: Story = {
+  name: 'Entrar — Google falhou',
+  args: { url: '/entrar?erro=google' },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'Não foi possível entrar com o Google. Tente de novo.',
+    );
+  },
+};
+
+/** The first stop after a Google sign-up: the member creates their username. */
+export const NomeDeUsuario: Story = {
+  name: 'Nome de usuário',
+  args: { url: '/nome-de-usuario' },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('heading', { name: 'Crie seu nome de usuário' }),
+    ).toBeVisible();
+    await expect(canvas.getByLabelText('Nome de usuário')).toHaveValue('');
+  },
+};
+
+export const NomeDeUsuarioDisponivel: Story = {
+  name: 'Nome de usuário — disponível',
+  args: { url: '/nome-de-usuario' },
+  play: async ({ canvas, userEvent }) => {
+    // A phone's capital first letter comes out lowercase.
+    await userEvent.type(await canvas.findByLabelText('Nome de usuário'), 'Ana.lima');
+    await expect(canvas.getByLabelText('Nome de usuário')).toHaveValue('ana.lima');
+    await expect(await canvas.findByText('@ana.lima está disponível', {}, WAIT)).toBeVisible();
+  },
+};
+
+export const NomeDeUsuarioEmUso: Story = {
+  name: 'Nome de usuário — em uso',
+  args: { url: '/nome-de-usuario' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByLabelText('Nome de usuário'), mockAuth.takenUsername);
+    await expect(
+      await canvas.findByText(`@${mockAuth.takenUsername} já está em uso`, {}, WAIT),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Criar e continuar' }));
+    await expect(await canvas.findByRole('alert', {}, WAIT)).toHaveTextContent(
+      'Esse nome de usuário já está em uso. Escolha outro.',
+    );
+    await expect(canvas.getByLabelText('Nome de usuário')).toHaveFocus();
+  },
+};
+
+export const NomeDeUsuarioInvalido: Story = {
+  name: 'Nome de usuário — inválido',
+  args: { url: '/nome-de-usuario' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByLabelText('Nome de usuário'), 'ana-');
+    await userEvent.click(canvas.getByRole('button', { name: 'Criar e continuar' }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'Use só letras minúsculas sem acento, números, ponto e sublinhado.',
+    );
+    await expect(canvas.getByLabelText('Nome de usuário')).toHaveAttribute('aria-invalid', 'true');
+  },
+};
+
+/** Created: the member goes on to their home. */
+export const NomeDeUsuarioCriado: Story = {
+  name: 'Nome de usuário — criado',
+  args: { url: '/nome-de-usuario' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByLabelText('Nome de usuário'), 'ana.lima');
+    await userEvent.click(canvas.getByRole('button', { name: 'Criar e continuar' }));
+    await expect(
+      await canvas.findByRole('button', { name: /menu da conta/i }, WAIT),
+    ).toBeInTheDocument();
+  },
+};
+
+export const NomeDeUsuarioCelular: Story = {
+  name: 'Nome de usuário — celular',
+  args: { url: '/nome-de-usuario' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
 };
 

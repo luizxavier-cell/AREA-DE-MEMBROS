@@ -1,7 +1,8 @@
 import { useLinkState, useLocation } from '@solidjs/router';
-import { For, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 
-import { navLinks } from './site-header';
+import { getUnreadNotices } from '../lib/api';
+import { UnreadBadge, navLinks, noticesName } from './site-header';
 import { Icon } from './ui/icon';
 
 /** Scroll distance that counts as a change of direction. */
@@ -24,6 +25,7 @@ export function MobileTabBar() {
   const location = useLocation();
   const tabs = navLinks().map((link) => ({ ...link, state: useLinkState(() => link.href) }));
   const [compact, setCompact] = createSignal(false);
+  const unreadNotices = createMemo(() => getUnreadNotices());
   let holdSafariBars = false;
 
   // The tab being opened counts as selected right away, before its page loads.
@@ -101,7 +103,7 @@ export function MobileTabBar() {
                 <li>
                   <a
                     href={tab.href}
-                    state={tab.linkState}
+                    aria-label={tab.unread ? noticesName(tab.label, unreadNotices()) : undefined}
                     noscroll={compact() && !tab.state.current() ? '' : undefined}
                     data-selected={selected() === index() ? '' : undefined}
                     onClick={() => {
@@ -109,7 +111,12 @@ export function MobileTabBar() {
                     }}
                     class="flex h-full flex-col items-center justify-center rounded-full text-foreground/80 transition-colors outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-[3px] focus-visible:ring-ring/50 data-selected:text-(--glass-active)"
                   >
-                    <Icon icon={tab.icon} class="size-5.5" />
+                    <span class="relative">
+                      <Icon icon={tab.icon} class="size-5.5" />
+                      <Show when={tab.unread}>
+                        <UnreadBadge count={unreadNotices()} class="-top-1.5 -right-2.5" />
+                      </Show>
+                    </span>
                     <span class="mt-1 max-h-4 overflow-hidden text-[0.6875rem] leading-4 font-medium whitespace-nowrap transition-[max-height,margin,opacity] duration-300 group-data-compact:mt-0 group-data-compact:max-h-0 group-data-compact:opacity-0 motion-reduce:transition-none">
                       {tab.label}
                     </span>

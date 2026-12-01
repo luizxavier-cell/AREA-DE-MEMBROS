@@ -29,6 +29,12 @@ export default {
     // count each visitor by their own IP (X-Visitor-IP) instead of this
     // server's. Shown once when issued: keep it out of the client.
     CHANNEL_API_TOKEN: v.optional(v.pipe(v.string(), v.startsWith('bloom_sk_'))),
+    // This site's public address (`https://membros.example.com`), where the
+    // API sends the browser back from a Google sign-in. Optional: without it
+    // the address the request came to is used, in https when the proxy in
+    // front of this server says so (X-Forwarded-Proto). The API only takes a
+    // host of the channel (its custom domain) in https, or localhost.
+    SITE_URL: v.optional(v.pipe(v.string(), v.url())),
   },
   client: {
     VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), 'Scale Legacy'),

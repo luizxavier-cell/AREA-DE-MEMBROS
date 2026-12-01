@@ -293,3 +293,396 @@ describe('ensureFreshTokens', () => {
     expect(response.headers.getSetCookie()[0]).toMatch(/^session=/);
   });
 });
+
+describe('Google sign-in', () => {
+  const PLACEHOLDER = '3f2b8c1e-9d4a-4b7e-8c21-0a9e5f6d7b13';
+
+  /** Starts a sign-in and returns the verifier cookie this browser would carry back. */
+  async function start(request = new Request('http://localhost:3000/entrar-com-google')) {
+    const backend = await import('./backend');
+    answer = () => json({ auth_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s1' });
+    const outcome = await run(request, () => backend.startGoogleSignIn());
+    const cookie = outcome.response.headers
+      .getSetCookie()
+      .find((line) => line.startsWith('google_sign_in='))!;
+    return { ...outcome, cookie, verifierCookie: cookie.split(';')[0] };
+  }
+
+  async function finish(code: string | null, cookie?: string) {
+    const backend = await import('./backend');
+    return run(
+      new Request(`http://localhost:3000/entrar-com-google/retorno?code=${code}`, {
+        headers: cookie ? { cookie } : {},
+      }),
+      () => backend.finishGoogleSignIn(code),
+    );
+  }
+
+  it("asks the API for Google's page with a PKCE challenge and a return to this site", async () => {
+    const { result, cookie } = await start();
+
+    expect(result).toBe('https://accounts.google.com/o/oauth2/v2/auth?state=s1');
+    const [call] = calls;
+    expect(call.url.pathname).toBe(`/domain_users/google_auth/${CHANNEL}`);
+    expect(call.url.searchParams.get('return_to')).toBe(
+      'http://localhost:3000/entrar-com-google/retorno',
+    );
+    expect(call.url.searchParams.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(header(call, 'authorization')).toBeNull();
+    expect(header(call, 'x-edge-secret')).toBe(TOKEN);
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('Path=/entrar-com-google');
+    expect(cookie).toContain('Max-Age=600');
+  });
+
+  it('returns to https when the proxy in front says the visitor used it', async () => {
+    await start(
+      new Request('http://membros.example.com/entrar-com-google', {
+        headers: { 'x-forwarded-proto': 'https' },
+      }),
+    );
+    expect(calls[0].url.searchParams.get('return_to')).toBe(
+      'https://membros.example.com/entrar-com-google/retorno',
+    );
+  });
+
+  it('returns to SITE_URL when it is set', async () => {
+    process.env.SITE_URL = 'https://cursos.example.com';
+    try {
+      await start();
+    } finally {
+      delete process.env.SITE_URL;
+    }
+    expect(calls[0].url.searchParams.get('return_to')).toBe(
+      'https://cursos.example.com/entrar-com-google/retorno',
+    );
+  });
+
+  it('trades the code with the verifier whose challenge it sent, and signs the member in', async () => {
+    const { verifierCookie } = await start();
+    const challenge = calls[0].url.searchParams.get('code_challenge');
+    calls = [];
+    answer = () => json({ domain_user: { id: 'u1', username: 'ana.souza' }, tokens });
+
+    const { result, response } = await finish('handoff-1', verifierCookie);
+
+    expect(result).toBe('entrou');
+    const [call] = calls;
+    expect(call.url.pathname).toBe('/domain_users/google_auth');
+    expect(call.init.method).toBe('POST');
+    const body = JSON.parse(String(call.init.body));
+    expect(body.google_auth.code).toBe('handoff-1');
+    expect(body.google_auth.creator_channel_id).toBe(CHANNEL);
+    const { codeChallenge } = await import('./google');
+    expect(await codeChallenge(body.google_auth.code_verifier)).toBe(challenge);
+
+    const cookies = response.headers.getSetCookie();
+    expect(cookies.find((line) => line.startsWith('session='))).toBeDefined();
+    expect(cookies.find((line) => line.startsWith('google_sign_in='))).toContain('Max-Age=0');
+  });
+
+  it('sends a new account, with the placeholder username, on to make its own', async () => {
+    const { verifierCookie } = await start();
+    answer = () => json({ domain_user: { id: 'u1', username: PLACEHOLDER }, tokens });
+
+    const { result, response } = await finish('handoff-1', verifierCookie);
+    expect(result).toBe('nome-de-usuario');
+
+    // The next request reads it off the session cookie.
+    const session = response.headers
+      .getSetCookie()
+      .find((line) => line.startsWith('session='))!
+      .split(';')[0];
+    const lucky = await import('./lucky');
+    const next = await run(new Request('http://localhost/', { headers: { cookie: session } }), () =>
+      lucky.needsUsername(),
+    );
+    expect(next.result).toBe(true);
+  });
+
+  it('opens nothing for a browser that did not start the sign-in', async () => {
+    const { result } = await finish('handoff-1');
+    expect(result).toBe('recusado');
+    expect(calls.filter((call) => call.url.pathname === '/domain_users/google_auth')).toEqual([]);
+  });
+
+  it('is refused when the API refuses the code', async () => {
+    const { verifierCookie } = await start();
+    answer = () => json({ message: 'is invalid or expired', param: 'code' }, 400);
+
+    const { result, response } = await finish('handoff-1', verifierCookie);
+    expect(result).toBe('recusado');
+    expect(response.headers.getSetCookie().some((line) => line.startsWith('session='))).toBe(false);
+  });
+});
+
+describe('username', () => {
+  const PLACEHOLDER = '3f2b8c1e-9d4a-4b7e-8c21-0a9e5f6d7b13';
+
+  /** A Google sign-up's session: tokens and the placeholder username. */
+  async function newAccountCookie() {
+    const backend = await import('./backend');
+    answer = () => json({ domain_user: { id: 'u1', username: PLACEHOLDER }, tokens });
+    const { response } = await run(new Request('http://localhost/_server'), () =>
+      backend.signIn('ana@email.com', 'segredo123'),
+    );
+    calls = [];
+    return response.headers.getSetCookie()[0].split(';')[0];
+  }
+
+  it("looks a name up among the channel's members, as a visitor", async () => {
+    const backend = await import('./backend');
+    answer = () => json({ available: true });
+    const { result } = await run(new Request('http://localhost/_server'), () =>
+      backend.usernameAvailable('ana.souza'),
+    );
+    expect(result).toBe(true);
+    expect(calls[0].url.pathname).toBe(`/domain_users/check_username/${CHANNEL}/ana.souza`);
+    expect(header(calls[0], 'authorization')).toBeNull();
+  });
+
+  it('does not ask about a name the rules refuse', async () => {
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/_server'), () =>
+      backend.usernameAvailable('Ana Souza'),
+    );
+    expect(result).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it("changes the member's username and stops asking for it", async () => {
+    const cookie = await newAccountCookie();
+    answer = () => json({ id: 'u1', username: 'ana.souza' });
+
+    const backend = await import('./backend');
+    const { result, response } = await run(
+      new Request('http://localhost/_server', { headers: { cookie } }),
+      () => backend.createUsername('ana.souza'),
+    );
+
+    expect(result).toBe('feito');
+    expect(calls[0].url.pathname).toBe('/domain_users/me');
+    expect(calls[0].init.method).toBe('PUT');
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      domain_user: { username: 'ana.souza' },
+    });
+    expect(header(calls[0], 'authorization')).toBe('Bearer access-1');
+
+    const session = response.headers.getSetCookie()[0].split(';')[0];
+    const lucky = await import('./lucky');
+    const next = await run(new Request('http://localhost/', { headers: { cookie: session } }), () =>
+      lucky.needsUsername(),
+    );
+    expect(next.result).toBe(false);
+  });
+
+  it('says when another member of the channel has the name', async () => {
+    const cookie = await newAccountCookie();
+    answer = () =>
+      json(
+        {
+          message: 'username is already taken',
+          param: 'username',
+          errors: { username: ['is already taken'] },
+        },
+        400,
+      );
+
+    const backend = await import('./backend');
+    const { result, response } = await run(
+      new Request('http://localhost/_server', { headers: { cookie } }),
+      () => backend.createUsername('ana.souza'),
+    );
+    expect(result).toBe('em-uso');
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('keeps asking through a token refresh', async () => {
+    const cookie = await newAccountCookie();
+    vi.useFakeTimers({ now: Date.now() + 15 * 60_000, toFake: ['Date'] });
+    answer = () => json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 900 });
+
+    const lucky = await import('./lucky');
+    const { response } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      lucky.ensureFreshTokens(),
+    );
+    const session = response.headers.getSetCookie()[0].split(';')[0];
+    const next = await run(new Request('http://localhost/', { headers: { cookie: session } }), () =>
+      lucky.needsUsername(),
+    );
+    vi.useRealTimers();
+    expect(next.result).toBe(true);
+  });
+});
+
+describe('notices', () => {
+  it("reads the thread with the channel, the Creator's side only, newest first", async () => {
+    const cookie = await signedInCookie();
+    calls = [];
+    answer = () =>
+      json({
+        messages: [
+          {
+            id: 'm2',
+            sender_type: 'CreatorChannel',
+            content: 'Mentoria hoje às 20h.',
+            gif_id: null,
+            created_at: 1_763_550_000,
+            kind: 'user',
+            asset: null,
+          },
+          {
+            id: 'm1',
+            sender_type: 'DomainUser',
+            content: 'Oi!',
+            gif_id: null,
+            created_at: 1_763_540_000,
+            kind: 'user',
+            asset: null,
+          },
+        ],
+        can_send: true,
+        has_more: false,
+        next_cursor: null,
+      });
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.readNotices(),
+    );
+
+    expect(result?.map((notice) => notice.id)).toEqual(['m2']);
+    expect(calls[0].url.pathname).toBe(`/direct_messages/${CHANNEL}/CreatorChannel`);
+    expect(calls[0].url.searchParams.get('limit')).toBe('50');
+    expect(header(calls[0], 'authorization')).toBe('Bearer access-1');
+  });
+
+  it("counts the unread ones from the member's one room, and marks them read", async () => {
+    const cookie = await signedInCookie();
+    calls = [];
+    answer = (url) =>
+      url.pathname === '/direct_message_rooms'
+        ? json({ rooms: [{ unread_count: 3 }] })
+        : new Response(null, { status: 200 });
+
+    const backend = await import('./backend');
+    const request = () => new Request('http://localhost/', { headers: { cookie } });
+    expect((await run(request(), () => backend.unreadNoticeCount())).result).toBe(3);
+    await run(request(), () => backend.markNoticesRead());
+
+    expect(calls[1].url.pathname).toBe(`/direct_messages/${CHANNEL}/CreatorChannel/read`);
+    expect(calls[1].init.method).toBe('PUT');
+  });
+
+  it("hands the page a socket ticket, never the member's token", async () => {
+    const cookie = await signedInCookie();
+    answer = () => json({ ticket: 'jwt-ticket' });
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.noticesTicket(),
+    );
+    expect(result).toEqual({
+      url: 'ws://api.test/cable',
+      ticket: 'jwt-ticket',
+      channelId: CHANNEL,
+    });
+  });
+
+  it('has no ticket for a member whose e-mail is not verified', async () => {
+    const cookie = await signedInCookie();
+    answer = () => json({ message: 'Not allowed.', details: 'Need to verify your email' }, 403);
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.noticesTicket(),
+    );
+    expect(result).toBeNull();
+  });
+});
+
+describe('notifications', () => {
+  it("lists the member's notifications with the unseen count, leaving a creator's kinds out", async () => {
+    const cookie = await signedInCookie();
+    answer = () =>
+      json({
+        notifications: [
+          {
+            id: 'n2',
+            kind: 'video_published',
+            created_at: 1_763_550_000,
+            seen: false,
+            actor: { id: 'c1', username: 'luiz', type: 'creator_channel', profile_asset: null },
+            target: { id: 'v1', type: 'video', title: 'Aula nova', channel_id: CHANNEL },
+            comment: null,
+          },
+          {
+            id: 'n1',
+            kind: 'new_follower',
+            created_at: 1_763_540_000,
+            seen: true,
+            actor: { id: 'u1', username: 'ana', type: 'domain_user', profile_asset: null },
+            target: null,
+            comment: null,
+          },
+        ],
+        unread_count: 1,
+        has_more: false,
+        next_cursor: null,
+      });
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.readNotifications(),
+    );
+    expect(result?.unreadCount).toBe(1);
+    expect(result?.items.map((item) => [item.id, item.href])).toEqual([['n2', '/abrir/video/v1']]);
+  });
+
+  it('marks everything seen', async () => {
+    const cookie = await signedInCookie();
+    calls = [];
+    answer = () => new Response(null, { status: 200 });
+
+    const backend = await import('./backend');
+    await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.markNotificationsSeen(),
+    );
+    expect(calls[0].url.pathname).toBe('/notifications/seen');
+    expect(calls[0].init.method).toBe('PUT');
+  });
+
+  it('saves the muted kinds, keeping one muted elsewhere that no switch names', async () => {
+    const cookie = await signedInCookie();
+    calls = [];
+    answer = (_url, init) =>
+      init.method === 'PUT'
+        ? json({ muted_kinds: [] })
+        : json({ muted_kinds: ['media_ready', 'live_started'] });
+
+    const backend = await import('./backend');
+    await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.saveNotificationSettings(['post_published', 'drop_published']),
+    );
+    const put = calls.find((call) => call.init.method === 'PUT')!;
+    expect(put.url.pathname).toBe('/notifications/preferences');
+    expect(JSON.parse(String(put.init.body))).toEqual({
+      muted_kinds: ['media_ready', 'post_published', 'drop_published'],
+    });
+  });
+
+  it("finds the lesson of a notification's video, through its trail", async () => {
+    const cookie = await signedInCookie();
+    answer = (url) =>
+      url.pathname === '/videos/v1'
+        ? json({ id: 'v1', trail_id: 't1', asset: {} })
+        : json({ id: 'v2', trail_id: null, asset: {} });
+
+    const backend = await import('./backend');
+    const request = () => new Request('http://localhost/', { headers: { cookie } });
+    expect((await run(request(), () => backend.lessonHref('v1'))).result).toBe(
+      '/cursos/t1/aulas/v1',
+    );
+    expect((await run(request(), () => backend.lessonHref('v2'))).result).toBeNull();
+  });
+});

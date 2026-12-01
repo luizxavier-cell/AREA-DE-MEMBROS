@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   GraduationCap,
   LogIn,
+  Megaphone,
   MessagesSquare,
   MonitorSmartphone,
   Radio,
@@ -237,7 +238,11 @@ export function Landing(props: LandingProps) {
           </div>
         </section>
 
-        <section id="acesso" class={cn(anchor, section, 'pb-24 sm:pb-32')} aria-labelledby="acesso-titulo">
+        <section
+          id="acesso"
+          class={cn(anchor, section, 'pb-24 sm:pb-32')}
+          aria-labelledby="acesso-titulo"
+        >
           <div
             ref={reveal()}
             class="relative isolate overflow-hidden rounded-3xl border px-6 py-20 text-center sm:px-12 sm:py-28"
@@ -419,7 +424,10 @@ function Hero(props: LandingProps) {
         <div class="absolute top-24 right-[7%] w-14 sm:w-20 xl:right-[19%]" style={shift(8)}>
           <Planet hue={195} class="w-full" />
         </div>
-        <div class="absolute top-40 right-[3%] hidden w-44 xl:block 2xl:right-[8%]" style={shift(34)}>
+        <div
+          class="absolute top-40 right-[3%] hidden w-44 xl:block 2xl:right-[8%]"
+          style={shift(34)}
+        >
           <Astronaut class="drift w-full" />
         </div>
       </div>
@@ -465,10 +473,7 @@ function Hero(props: LandingProps) {
           <Actions checkoutUrl={props.checkoutUrl} />
         </div>
 
-        <Show
-          when={props.hub.courses.length > 0}
-          fallback={<div class="h-20 sm:h-28" />}
-        >
+        <Show when={props.hub.courses.length > 0} fallback={<div class="h-20 sm:h-28" />}>
           <Preview courses={props.hub.courses} mentor={props.hub.mentor?.name.split(' ')[0]} />
         </Show>
       </div>
@@ -508,12 +513,7 @@ function Preview(props: { courses: HubCourse[]; mentor?: string }) {
           <span class="size-2.5 rounded-full bg-white/20" />
           <span class="ml-3 text-xs text-muted-foreground">{platform.name}</span>
         </div>
-        <div
-          class={cn(
-            'grid gap-4 p-4 sm:p-6',
-            others().length > 0 && 'md:grid-cols-[1.5fr_1fr]',
-          )}
-        >
+        <div class={cn('grid gap-4 p-4 sm:p-6', others().length > 0 && 'md:grid-cols-[1.5fr_1fr]')}>
           <div class="relative overflow-hidden rounded-xl">
             <CourseCover course={featured()} compact class="aspect-video" />
             <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 via-black/50 to-transparent p-5 pt-16">
@@ -552,9 +552,9 @@ function Preview(props: { courses: HubCourse[]; mentor?: string }) {
       </p>
       <p class={cn(chip, '-right-12 bottom-[32%] [animation-delay:-2s]')}>
         <span class="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Icon icon={MessagesSquare} class="size-4" />
+          <Icon icon={Megaphone} class="size-4" />
         </span>
-        Chat com {props.mentor ?? 'o mentor'}
+        Avisos de {props.mentor ?? 'o mentor'}
       </p>
     </div>
   );

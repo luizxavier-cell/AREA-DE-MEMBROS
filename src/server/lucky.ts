@@ -11,6 +11,7 @@ import { getRequestEvent, redirect } from '@solidjs/web';
 import type { StartRequestEvent } from '@solidjs/vite-plugin';
 import { env } from 'virtual:solid-env/server';
 
+import { isPlaceholderUsername } from '../lib/username';
 import { clearSession, getSession, setSession, type SessionData } from './session';
 
 export class ApiError extends Error {
@@ -36,6 +37,8 @@ declare module '@solidjs/web' {
      * written is read from here.
      */
     tokens?: Tokens | null;
+    /** Whether the member still has to make their username, as written during this request. */
+    needsUsername?: boolean;
   }
 }
 
@@ -140,15 +143,58 @@ export async function currentTokens(): Promise<Tokens | null> {
     : null;
 }
 
-/** Stores tokens the API just issued, for the rest of this request and the cookie. */
-export async function storeTokens(tokens: ApiTokens): Promise<void> {
+/** The account a sign-in answers with, beside the tokens. Only what is used here. */
+export type ApiAccount = { username: string };
+
+/**
+ * Stores tokens the API just issued, for the rest of this request and the
+ * cookie. A sign-in names its account, and so whether the member still has
+ * the placeholder username of a Google sign-up; a refresh keeps what the
+ * session said.
+ */
+export async function storeTokens(tokens: ApiTokens, account?: ApiAccount): Promise<void> {
   const next: Tokens = {
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
     accessExpiresAt: Date.now() + tokens.expires_in * 1000,
   };
-  event().locals.tokens = next;
-  await setSession(next);
+  const naming = account ? isPlaceholderUsername(account.username) : await needsUsername();
+  await writeSession(next, naming);
+}
+
+async function writeSession(tokens: Tokens, naming: boolean): Promise<void> {
+  const locals = event().locals;
+  locals.tokens = tokens;
+  locals.needsUsername = naming;
+  await setSession({ ...tokens, ...(naming ? { needsUsername: true } : {}) });
+}
+
+/** Whether the signed-in member still has to make their username (see storeTokens). */
+export async function needsUsername(): Promise<boolean> {
+  if (!(await currentTokens())) return false;
+  const written = event().locals.needsUsername;
+  if (written !== undefined) return written;
+  return (await getSession())?.needsUsername ?? false;
+}
+
+/** The member made their username: the pages stop asking for it. */
+export async function markUsernameMade(): Promise<void> {
+  const tokens = await currentTokens();
+  if (tokens) await writeSession(tokens, false);
+}
+
+/**
+ * An absolute URL of this site, for the API to send the browser back to.
+ * SITE_URL when set; otherwise the address the request came to, in https
+ * when the proxy in front of this server says the visitor used it.
+ */
+export function siteUrl(path: string): string {
+  const e = event();
+  if (env.SITE_URL) return new URL(path, env.SITE_URL).href;
+  const url = new URL(e.request.url);
+  const proto = e.request.headers.get('x-forwarded-proto')?.split(',')[0].trim();
+  if (proto === 'https' || proto === 'http') url.protocol = `${proto}:`;
+  return new URL(path, url.origin).href;
 }
 
 /**
@@ -198,3 +244,6 @@ export async function endSession(): Promise<void> {
 }
 
 export const creatorChannelId = () => settings().channelId;
+
+/** The API's base URL, for what is built beside it (its socket). */
+export const apiUrl = () => settings().url;

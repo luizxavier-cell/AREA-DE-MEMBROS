@@ -1,10 +1,10 @@
 import { For, Show, createMemo, createSignal, createUniqueId, onSettled } from 'solid-js';
 import { Bell, LogOut, Moon, Search, Sun, UserRound } from 'lucide';
 
-import { getAnnouncements, getMember } from '../lib/api';
+import { getMember, getUnreadNotices, getUnreadNotifications } from '../lib/api';
 import { toggleTheme } from '../lib/theme';
 import { paths } from '../router';
-import { NoticesPanel, navLinks } from './site-header';
+import { NotificationsPanel, UnreadBadge, bellName, navLinks, noticesName } from './site-header';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +31,7 @@ const icon = 'size-6';
  */
 export function DesktopSidebar() {
   const [scrolled, setScrolled] = createSignal(false);
+  const unreadNotices = createMemo(() => getUnreadNotices());
 
   onSettled(() => {
     const update = () => setScrolled(window.scrollY > 8);
@@ -58,10 +59,15 @@ export function DesktopSidebar() {
             {(link) => (
               <a
                 href={link.href}
-                state={link.linkState}
+                aria-label={link.unread ? noticesName(link.label, unreadNotices()) : undefined}
                 class={`${row} data-active:font-semibold data-active:text-foreground data-active:[&_svg]:stroke-[2.5] data-active:[&_svg]:text-primary`}
               >
-                <Icon icon={link.icon} class={icon} />
+                <span class="relative shrink-0">
+                  <Icon icon={link.icon} class={icon} />
+                  <Show when={link.unread}>
+                    <UnreadBadge count={unreadNotices()} class="-top-1.5 -right-2" />
+                  </Show>
+                </span>
                 <span class={label}>{link.label}</span>
               </a>
             )}
@@ -105,20 +111,18 @@ function SidebarSearch() {
 
 function SidebarNotices() {
   const id = createUniqueId();
-  const announcements = createMemo(() => getAnnouncements());
+  const unread = createMemo(() => getUnreadNotifications());
 
   return (
     <>
-      <button type="button" popovertarget={id} class={row}>
+      <button type="button" popovertarget={id} aria-label={bellName(unread())} class={row}>
         <span class="relative shrink-0">
           <Icon icon={Bell} class={icon} />
-          <Show when={announcements().some((item) => item.pinned)}>
-            <span class="absolute top-0 right-0 size-2 rounded-full bg-highlight ring-2 ring-background" />
-          </Show>
+          <UnreadBadge count={unread()} class="-top-1.5 -right-2" />
         </span>
-        <span class={label}>Avisos</span>
+        <span class={label}>Notificações</span>
       </button>
-      <NoticesPanel id={id} class="top-1/2 left-62 -translate-y-1/2" />
+      <NotificationsPanel id={id} class="top-1/2 left-62 -translate-y-1/2" />
     </>
   );
 }

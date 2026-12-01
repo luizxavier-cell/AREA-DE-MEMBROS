@@ -106,14 +106,6 @@ export type Progress = {
   lastCourseId?: string;
 };
 
-export type Announcement = {
-  id: string;
-  title: string;
-  body: string;
-  publishedAt: string;
-  pinned?: boolean;
-};
-
 export type LiveEvent = {
   id: string;
   title: string;
@@ -125,10 +117,37 @@ export type LiveEvent = {
 
 export type Faq = { question: string; answer: string };
 
-/** One message of the 1:1 chat between the member and the Creator. */
-export type ChatMessage = {
+/** A picture, audio or video sent with a notice; `url` is signed for a few hours. */
+export type NoticeAttachment = { type: 'image' | 'audio' | 'video'; url: string };
+
+/**
+ * A notice from the Creator: a message they sent the member (the API's
+ * direct messages, of which the member only reads the Creator's side).
+ */
+export type Notice = {
   id: string;
-  from: 'member' | 'creator';
   text: string;
   sentAt: string;
+  attachment?: NoticeAttachment;
+  /** A GIF that is the whole notice. */
+  gifUrl?: string;
 };
+
+/** A notification the API has for the member, as the bell lists it. */
+export type MemberNotification = {
+  id: string;
+  /** What happened, as one sentence: "Luiz Xavier publicou uma nova aula". */
+  text: string;
+  /** What it is about: the lesson's title, the comment. */
+  detail?: string;
+  /** Where it leads; none for what the members area has no page for. */
+  href?: string;
+  createdAt: string;
+  seen: boolean;
+  actor: { name: string; photoUrl?: string };
+};
+
+export type Notifications = { items: MemberNotification[]; unreadCount: number };
+
+/** Which kinds of notification the member turned off (the API's `muted_kinds`). */
+export type NotificationSettings = { muted: string[] };

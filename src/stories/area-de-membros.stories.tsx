@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from 'storybook-solidjs-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
-import { seedCreatorPhoto, seedProgress } from '../server/example-backend';
+import {
+  seedCreatorPhoto,
+  seedNotices,
+  seedNotifications,
+  seedProgress,
+} from '../server/example-backend';
 import { platform } from '../lib/config';
 import { Screen } from './screen';
 
@@ -17,10 +22,29 @@ const meta = {
   tags: ['!autodocs'],
   parameters: { layout: 'fullscreen' },
   argTypes: { url: { control: 'text' } },
+  // Opening the Avisos page or the bell marks things read: every story starts unread.
+  beforeEach: () => {
+    seedNotices();
+    seedNotifications();
+  },
 } satisfies Meta<typeof Screen>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/**
+ * The one copy of a text on screen: the bell's panel is in the page twice
+ * (the phone's bar and the desktop sidebar), only the open one shows.
+ */
+async function shown(canvas: ReturnType<typeof within>, text: string) {
+  return waitFor(() => {
+    const match = canvas
+      .getAllByText(text)
+      .find((element: HTMLElement) => element.checkVisibility());
+    if (!match) throw new Error(`"${text}" is not on screen`);
+    return match;
+  });
+}
 
 export const Inicio: Story = { name: 'Início', args: { url: '/inicio' } };
 
@@ -69,27 +93,111 @@ export const CursoNaoEncontrado: Story = {
 
 export const MinhaConta: Story = { name: 'Minha conta', args: { url: '/conta' } };
 
-// The creator's photo is the CreatorChannel's profile photo.
-export const Chat: Story = {
-  name: 'Chat',
-  args: { url: '/chat' },
+// The Creator's notices: read only, newest first, the photo the channel's own.
+// Opening the page marks them read, which clears the count on the Avisos link.
+export const Avisos: Story = {
+  name: 'Avisos',
+  args: { url: '/avisos' },
   play: async ({ canvas }) => {
-    const photo = await canvas.findByRole('img', { name: platform.creator.name });
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Avisos' })).toBeVisible();
+    const notices = within(
+      canvas.getByRole('list', { name: `Avisos de ${platform.creator.name}` }),
+    ).getAllByRole('listitem');
+    await expect(notices[0]).toHaveTextContent(/gravação da mentoria de ontem/);
+    await expect(canvas.queryByRole('textbox')).toBeNull();
+    const [photo] = canvas.getAllByRole('img', { name: platform.creator.name });
     await waitFor(() => expect((photo as HTMLImageElement).naturalWidth).toBeGreaterThan(0));
+    await waitFor(() => expect(canvas.getByRole('link', { name: 'Avisos' })).toBeVisible());
   },
 };
 
-// A channel with no profile photo: the avatar shows the creator's initials.
-export const ChatSemFoto: Story = {
-  name: 'Chat — criador sem foto',
-  args: { url: '/chat' },
+export const AvisosVazio: Story = {
+  name: 'Avisos — nenhum ainda',
+  args: { url: '/avisos' },
+  beforeEach: () => {
+    seedNotices([], 0);
+    return () => seedNotices();
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('Nenhum aviso por enquanto')).toBeVisible();
+  },
+};
+
+// A channel with no profile photo: the avatars show the creator's initials.
+export const AvisosSemFoto: Story = {
+  name: 'Avisos — criador sem foto',
+  args: { url: '/avisos' },
   beforeEach: () => {
     seedCreatorPhoto(null);
     return () => seedCreatorPhoto();
   },
   play: async ({ canvas }) => {
-    await canvas.findByRole('heading', { name: platform.creator.name });
+    await canvas.findByRole('heading', { level: 1, name: 'Avisos' });
     await expect(canvas.queryByRole('img', { name: platform.creator.name })).toBeNull();
+  },
+};
+
+export const AvisosCelular: Story = {
+  name: 'Avisos — celular',
+  args: { url: '/avisos' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+};
+
+// Notices the member has not opened are counted on the Avisos link.
+export const InicioAvisosNaoLidos: Story = {
+  name: 'Início — avisos não lidos',
+  args: { url: '/inicio' },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('link', { name: 'Avisos, 2 não lidos' })).toBeVisible();
+  },
+};
+
+// The bell counts what is new; opening it lists the notifications and clears the count.
+export const Notificacoes: Story = {
+  name: 'Notificações',
+  args: { url: '/inicio' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Notificações, 2 novas' }));
+    await expect(
+      await shown(canvas, `${platform.creator.name} publicou uma nova aula`),
+    ).toBeVisible();
+    await expect(await shown(canvas, '@marina.reis curtiu seu comentário')).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Notificações' })).toBeInTheDocument(),
+    );
+  },
+};
+
+export const NotificacoesVazias: Story = {
+  name: 'Notificações — nenhuma ainda',
+  args: { url: '/inicio' },
+  beforeEach: () => {
+    seedNotifications([]);
+    return () => seedNotifications();
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Notificações' }));
+    await expect(await shown(canvas, 'Nenhuma notificação por enquanto.')).toBeVisible();
+  },
+};
+
+export const NotificacoesCelular: Story = {
+  ...Notificacoes,
+  name: 'Notificações — celular',
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+};
+
+// What the bell tells about: a switch per group of the API's kinds.
+export const MinhaContaNotificacoes: Story = {
+  name: 'Minha conta — notificações',
+  args: { url: '/conta' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Notificações' }));
+    const live = await canvas.findByRole('switch', { name: 'Ao vivo' });
+    await expect(live).toBeChecked();
+    await userEvent.click(live);
+    await userEvent.click(canvas.getByRole('button', { name: 'Salvar preferências' }));
+    await expect(await canvas.findByRole('status')).toHaveTextContent('Preferências salvas');
   },
 };
 

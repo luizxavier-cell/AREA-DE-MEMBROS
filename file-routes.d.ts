@@ -53,10 +53,10 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(membros)/ajuda"), Extract<"route", keyof typeof import("./src/routes/(membros)/ajuda")>>>;
     },
     {
-      path: "/(membros)/chat";
+      path: "/(membros)/avisos";
       page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(membros)/chat"), Extract<"default", keyof typeof import("./src/routes/(membros)/chat")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(membros)/chat"), Extract<"route", keyof typeof import("./src/routes/(membros)/chat")>>>;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(membros)/avisos"), Extract<"default", keyof typeof import("./src/routes/(membros)/avisos")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(membros)/avisos"), Extract<"route", keyof typeof import("./src/routes/(membros)/avisos")>>>;
     },
     {
       path: "/(membros)/conta";
@@ -89,6 +89,27 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/[...404]"), Extract<"route", keyof typeof import("./src/routes/[...404]")>>>;
     },
     {
+      path: "/abrir/video/:id";
+      page: false;
+      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/abrir/video/[id]"), Extract<"GET", keyof typeof import("./src/routes/abrir/video/[id]")>>>;
+      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/abrir/video/[id]"), Extract<"GET", keyof typeof import("./src/routes/abrir/video/[id]")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/entrar-com-google/";
+      page: false;
+      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/entrar-com-google/index"), Extract<"GET", keyof typeof import("./src/routes/entrar-com-google/index")>>>;
+      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/entrar-com-google/index"), Extract<"GET", keyof typeof import("./src/routes/entrar-com-google/index")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/entrar-com-google/retorno";
+      page: false;
+      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/entrar-com-google/retorno"), Extract<"GET", keyof typeof import("./src/routes/entrar-com-google/retorno")>>>;
+      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/entrar-com-google/retorno"), Extract<"GET", keyof typeof import("./src/routes/entrar-com-google/retorno")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/entrar";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/entrar"), Extract<"default", keyof typeof import("./src/routes/entrar")>>>;
@@ -99,6 +120,12 @@ declare module "virtual:file-routes" {
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/index"), Extract<"default", keyof typeof import("./src/routes/index")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/index"), Extract<"route", keyof typeof import("./src/routes/index")>>>;
+    },
+    {
+      path: "/nome-de-usuario";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/nome-de-usuario"), Extract<"default", keyof typeof import("./src/routes/nome-de-usuario")>>>;
+      $$route?: undefined;
     },
     {
       path: "/recuperar-senha";
@@ -143,14 +170,6 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(membros)"), Extract<"route", keyof typeof import("./src/routes/(membros)")>>>;
       children: readonly [
         {
-          path: "/chat";
-          id: "/chat";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(membros)/chat"), Extract<"default", keyof typeof import("./src/routes/(membros)/chat")>>>;
-          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(membros)/chat"), Extract<"route", keyof typeof import("./src/routes/(membros)/chat")>>>;
-          children?: undefined;
-        },
-        {
           path: "/ajuda";
           id: "/ajuda";
           page: true;
@@ -164,6 +183,14 @@ declare module "virtual:file-routes" {
           page: true;
           $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(membros)/conta"), Extract<"default", keyof typeof import("./src/routes/(membros)/conta")>>>;
           $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(membros)/conta"), Extract<"route", keyof typeof import("./src/routes/(membros)/conta")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/avisos";
+          id: "/avisos";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(membros)/avisos"), Extract<"default", keyof typeof import("./src/routes/(membros)/avisos")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(membros)/avisos"), Extract<"route", keyof typeof import("./src/routes/(membros)/avisos")>>>;
           children?: undefined;
         },
         {
@@ -191,6 +218,14 @@ declare module "virtual:file-routes" {
           children?: undefined;
         }
       ];
+    },
+    {
+      path: "/nome-de-usuario";
+      id: "/nome-de-usuario";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/nome-de-usuario"), Extract<"default", keyof typeof import("./src/routes/nome-de-usuario")>>>;
+      $$route?: undefined;
+      children?: undefined;
     },
     {
       path: "/recuperar-senha";

@@ -2,7 +2,9 @@
 // para ler e gravar dados.
 //
 // Cursos (as trilhas do CreatorChannel), aulas (os vídeos de cada trilha), o
-// progresso, a foto de perfil do criador e o login vêm do backend por um BFF: cada função abaixo marcada
+// progresso, a foto de perfil do criador, o login (e-mail e senha, ou Google
+// pelas rotas em src/routes/entrar-com-google), o nome de usuário, os avisos
+// do criador e as notificações vêm do backend por um BFF: cada função abaixo marcada
 // 'use server' roda no servidor deste app (src/server/backend.ts), que chama
 // a API como o domain user logado. O navegador nunca fala com a API.
 // O resto ainda lê src/lib/mock-data.ts e vive em memória.
@@ -13,10 +15,10 @@ import { query, revalidate } from '@solidjs/router';
 
 import * as backend from '../server/backend';
 import * as data from './mock-data';
-import type { ChatMessage, Course, Hub, Member } from './types';
+import type { CableTicket } from './cable';
+import type { Course, Hub, Member, Notice, NotificationSettings, Notifications } from './types';
 
 let member = data.member;
-let chatMessages = data.chatMessages;
 
 /** Plain copies, so callers can never mutate the source of truth. */
 const clone = <T>(value: T): T => structuredClone(value);
@@ -70,29 +72,71 @@ export const getHub = query(async (): Promise<Hub> => {
   return backend.readHub();
 }, 'hub');
 
-export const getAnnouncements = query(async () => clone(data.announcements), 'announcements');
-
 export const getNextLive = query(async () => clone(data.nextLive), 'next-live');
 
 export const getFaqs = query(async () => clone(data.faqs), 'faqs');
 
-/** The member's 1:1 conversation with the Creator, oldest first. */
-export const getChatMessages = query(
-  async (): Promise<ChatMessage[]> => clone(chatMessages),
-  'chat-messages',
-);
+/**
+ * The Creator's notices to the member, newest first (the API's direct
+ * messages, the Creator's side only: the member does not answer here).
+ */
+export const getNotices = query(async (): Promise<Notice[]> => {
+  'use server';
+  return backend.readNotices();
+}, 'notices');
 
-export async function sendChatMessage(text: string) {
-  chatMessages = [
-    ...chatMessages,
-    {
-      id: `msg-${chatMessages.length + 1}`,
-      from: 'member',
-      text,
-      sentAt: new Date().toISOString(),
-    },
-  ];
-  revalidate(getChatMessages.key);
+/** How many notices the member has not opened, for the Avisos link. */
+export const getUnreadNotices = query(async (): Promise<number> => {
+  'use server';
+  return backend.unreadNoticeCount();
+}, 'unread-notices');
+
+/** The member opened the notices. */
+export async function markNoticesRead() {
+  'use server';
+  // The answer carries which queries to read again.
+  return backend.markNoticesRead();
+}
+
+/**
+ * A one-connection ticket for the API's socket, so the Avisos page hears a
+ * notice the moment it is sent (src/lib/live-notices.ts). Null when there is
+ * no live feed (an unverified e-mail; the demo).
+ */
+export async function getNoticesTicket(): Promise<CableTicket | null> {
+  'use server';
+  return backend.noticesTicket();
+}
+
+/** The bell: the member's notifications, newest first, and the unseen count. */
+export const getNotifications = query(async (): Promise<Notifications> => {
+  'use server';
+  return backend.readNotifications();
+}, 'notifications');
+
+/** The bell's count alone: cheap, so the page asks for it again now and then. */
+export const getUnreadNotifications = query(async (): Promise<number> => {
+  'use server';
+  return backend.unreadNotificationCount();
+}, 'unread-notifications');
+
+/** The member opened the bell: everything up to now is seen. */
+export async function markNotificationsSeen() {
+  'use server';
+  // The answer carries which queries to read again.
+  return backend.markNotificationsSeen();
+}
+
+/** Which kinds of notification the member turned off. */
+export const getNotificationSettings = query(async (): Promise<NotificationSettings> => {
+  'use server';
+  return backend.readNotificationSettings();
+}, 'notification-settings');
+
+export async function saveNotificationSettings(muted: string[]) {
+  'use server';
+  // The answer carries which queries to read again.
+  return backend.saveNotificationSettings(muted);
 }
 
 /** Marks a lesson as done (or not done) and refreshes what depends on it. */
@@ -122,6 +166,21 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function signIn(email: string, password: string): Promise<boolean> {
   'use server';
   return backend.signIn(email, password);
+}
+
+/** Whether a username is free on the channel. False for one the rules refuse. */
+export async function checkUsername(username: string): Promise<boolean> {
+  'use server';
+  return backend.usernameAvailable(username);
+}
+
+/**
+ * Makes the member's username, in place of the placeholder a Google sign-up
+ * gets: `feito`, `em-uso` (another member has it) or `invalido`.
+ */
+export async function createUsername(username: string) {
+  'use server';
+  return backend.createUsername(username);
 }
 
 /**

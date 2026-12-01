@@ -17,8 +17,36 @@ import {
   type ApiVideo,
   type ApiWatchHistoryEntry,
 } from '../lib/trails';
-import type { Course, Hub, Progress } from '../lib/types';
-import { ApiError, api, creatorChannelId, endSession, storeTokens, type ApiTokens } from './lucky';
+import { cableUrl, type CableTicket } from '../lib/cable';
+import { fromApiMessage, type ApiDirectMessage } from '../lib/notices';
+import {
+  NOTIFICATION_GROUPS,
+  toMemberNotification,
+  type ApiNotification,
+} from '../lib/notifications';
+import type {
+  Course,
+  Hub,
+  Notice,
+  NotificationSettings,
+  Notifications,
+  Progress,
+} from '../lib/types';
+import { usernameProblem } from '../lib/username';
+import { GOOGLE_RETURN_PATH, keepVerifier, takeVerifier } from './google';
+import {
+  ApiError,
+  api,
+  apiUrl,
+  creatorChannelId,
+  endSession,
+  markUsernameMade,
+  needsUsername,
+  siteUrl,
+  storeTokens,
+  type ApiAccount,
+  type ApiTokens,
+} from './lucky';
 
 type Catalog = { trail: ApiTrail; videos: ApiVideo[] }[];
 
@@ -88,10 +116,7 @@ export async function findCourse(id: string): Promise<Course | null> {
   if (found) return toCourse(found.trail, found.videos);
   // Not in the feed (an unlisted trail) but maybe still open by its link.
   try {
-    const [trail, videos] = await Promise.all([
-      api<ApiTrail>(`/trails/${id}`),
-      trailVideos(id),
-    ]);
+    const [trail, videos] = await Promise.all([api<ApiTrail>(`/trails/${id}`), trailVideos(id)]);
     return toCourse(trail, videos);
   } catch (error) {
     if (missing(error)) return null;
@@ -215,18 +240,21 @@ function saveProgress(videoId: string, positionMs: number, durationMs: number) {
   });
 }
 
+/** What the API answers a sign-in with: the account and its tokens. */
+type SignedIn = { domain_user: ApiAccount; tokens: ApiTokens };
+
 /**
  * Signs a domain user of this channel in. False when the e-mail and password
  * don't match an account (the API answers 401 for both, and 404 for none).
  */
 export async function signIn(email: string, password: string): Promise<boolean> {
   try {
-    const answer = await api<{ tokens: ApiTokens }>('/domain_users/sign_ins', {
+    const answer = await api<SignedIn>('/domain_users/sign_ins', {
       method: 'POST',
       auth: false,
       body: { domain_user: { creator_channel_id: creatorChannelId(), email, password } },
     });
-    await storeTokens(answer.tokens);
+    await storeTokens(answer.tokens, answer.domain_user);
     return true;
   } catch (error) {
     if (error instanceof ApiError && [400, 401, 404, 422].includes(error.status)) return false;
@@ -238,4 +266,192 @@ export async function signIn(email: string, password: string): Promise<boolean> 
 export async function signOut() {
   await endSession();
   return respond(null, { revalidate: '' });
+}
+
+/**
+ * Starts a Google sign-in (the first of the API's three steps): keeps a new
+ * PKCE verifier in this browser's cookie and answers the URL of Google's
+ * page, for the browser to go to. Google sends it back through the API to
+ * GOOGLE_RETURN_PATH. A visitor, so no member token.
+ */
+export async function startGoogleSignIn(): Promise<string> {
+  const challenge = await keepVerifier();
+  const { auth_url } = await api<{ auth_url: string }>(
+    `/domain_users/google_auth/${creatorChannelId()}`,
+    { query: { return_to: siteUrl(GOOGLE_RETURN_PATH), code_challenge: challenge }, auth: false },
+  );
+  return auth_url;
+}
+
+/**
+ * How a Google sign-in ended: `entrou`, the member is in; `nome-de-usuario`,
+ * in too, but with the placeholder username a Google sign-up gets, so they
+ * make theirs first; `recusado`, no session (the code expired, was used, or
+ * came to a browser that did not start the sign-in).
+ */
+export type GoogleSignIn = 'entrou' | 'nome-de-usuario' | 'recusado';
+
+/**
+ * Ends a Google sign-in: trades the code the browser came back with, and the
+ * verifier only this browser holds, for the member's tokens. Takes the
+ * verifier either way, so a code arrives for one try.
+ */
+export async function finishGoogleSignIn(code: string | null): Promise<GoogleSignIn> {
+  const verifier = await takeVerifier();
+  if (!code || !verifier) return 'recusado';
+  try {
+    const answer = await api<SignedIn>('/domain_users/google_auth', {
+      method: 'POST',
+      auth: false,
+      body: {
+        google_auth: { code, code_verifier: verifier, creator_channel_id: creatorChannelId() },
+      },
+    });
+    await storeTokens(answer.tokens, answer.domain_user);
+    return (await needsUsername()) ? 'nome-de-usuario' : 'entrou';
+  } catch (error) {
+    if (error instanceof ApiError && [400, 404, 422].includes(error.status)) return 'recusado';
+    throw error;
+  }
+}
+
+/**
+ * Whether a username is free on this channel (it is unique among the
+ * channel's members). False for one the API's rules refuse.
+ */
+export async function usernameAvailable(username: string): Promise<boolean> {
+  if (usernameProblem(username)) return false;
+  const { available } = await api<{ available: boolean }>(
+    `/domain_users/check_username/${creatorChannelId()}/${encodeURIComponent(username)}`,
+    { auth: false },
+  );
+  return available;
+}
+
+/**
+ * The member's own username in place of the placeholder (or of the one they
+ * had). `feito` lets the pages open; `em-uso` when another member of the
+ * channel has it; `invalido` when the API's rules refuse it.
+ */
+export type UsernameResult = 'feito' | 'em-uso' | 'invalido';
+
+export async function createUsername(username: string): Promise<UsernameResult> {
+  if (usernameProblem(username)) return 'invalido';
+  try {
+    await api('/domain_users/me', { method: 'PUT', body: { domain_user: { username } } });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 400) {
+      const errors = (error.body as { errors?: { username?: string[] } } | null)?.errors;
+      return errors?.username?.some((message) => message.includes('taken')) ? 'em-uso' : 'invalido';
+    }
+    throw error;
+  }
+  await markUsernameMade();
+  return 'feito';
+}
+
+/** The member's thread with the channel, where the Creator's notices are. */
+const thread = () => `/direct_messages/${creatorChannelId()}/CreatorChannel`;
+
+/** The largest page of a thread the API serves. */
+const NOTICES_LIMIT = 50;
+
+/**
+ * The Creator's latest notices, newest first: the API's direct messages
+ * between the member and the channel, the Creator's side only (the member
+ * has no field to answer).
+ */
+export async function readNotices(): Promise<Notice[]> {
+  const page = await api<{ messages: ApiDirectMessage[] }>(thread(), {
+    query: { limit: NOTICES_LIMIT },
+  });
+  return page.messages.flatMap((message) => fromApiMessage(message) ?? []);
+}
+
+/** The notices the member has not opened yet. */
+export async function unreadNoticeCount(): Promise<number> {
+  const page = await api<{ rooms: { unread_count: number }[] }>('/direct_message_rooms', {
+    query: { limit: 1 },
+  });
+  return page.rooms[0]?.unread_count ?? 0;
+}
+
+/** The member opened the notices: none is unread any more. Touches nothing on screen. */
+export async function markNoticesRead() {
+  await api(`${thread()}/read`, { method: 'PUT' });
+  return respond(null, { revalidate: 'unread-notices' });
+}
+
+/**
+ * A ticket for the Avisos page to open the API's socket with and hear new
+ * notices as they are sent: good for one connection in the next 60 s, and
+ * never the member's access token. Null for a member whose e-mail is not
+ * verified yet (the API's 403), who reads the notices without the live feed.
+ */
+export async function noticesTicket(): Promise<CableTicket | null> {
+  try {
+    const { ticket } = await api<{ ticket: string }>('/domain_users/cable_tickets', {
+      method: 'POST',
+    });
+    return { url: cableUrl(apiUrl()), ticket, channelId: creatorChannelId() };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return null;
+    throw error;
+  }
+}
+
+/** The member's notifications, newest first, and how many they have not seen. */
+export async function readNotifications(): Promise<Notifications> {
+  const page = await api<{ notifications: ApiNotification[]; unread_count: number }>(
+    '/notifications',
+    { query: { limit: PAGE_LIMIT } },
+  );
+  return {
+    items: page.notifications.flatMap((item) => toMemberNotification(item) ?? []),
+    unreadCount: page.unread_count,
+  };
+}
+
+/** How many notifications the member has not seen: the bell's count, read often. */
+export async function unreadNotificationCount(): Promise<number> {
+  return (await api<{ unread_count: number }>('/notifications/unread_count')).unread_count;
+}
+
+/** The member opened the bell: everything up to now is seen. */
+export async function markNotificationsSeen() {
+  await api('/notifications/seen', { method: 'PUT' });
+  return respond(null, { revalidate: 'unread-notifications' });
+}
+
+export async function readNotificationSettings(): Promise<NotificationSettings> {
+  const { muted_kinds } = await api<{ muted_kinds: string[] }>('/notifications/preferences');
+  return { muted: muted_kinds };
+}
+
+/**
+ * Saves which kinds the member turned off. The API replaces the whole list,
+ * so a kind muted elsewhere that no switch here names stays muted.
+ */
+export async function saveNotificationSettings(muted: string[]) {
+  const named = new Set<string>(NOTIFICATION_GROUPS.flatMap((group) => [...group.kinds]));
+  const current = await readNotificationSettings();
+  const muted_kinds = [...current.muted.filter((kind) => !named.has(kind)), ...muted];
+  await api('/notifications/preferences', { method: 'PUT', body: { muted_kinds } });
+  return respond(null, { revalidate: 'notification-settings' });
+}
+
+/**
+ * Where a video a notification names opens here: its lesson, at the trail
+ * it is part of. Null for one that is no lesson (or is gone).
+ */
+export async function lessonHref(videoId: string): Promise<string | null> {
+  try {
+    const video = await api<ApiVideo>(`/videos/${videoId}`);
+    return video.trail_id
+      ? `/cursos/${encodeURIComponent(video.trail_id)}/aulas/${encodeURIComponent(video.id)}`
+      : null;
+  } catch (error) {
+    if (missing(error)) return null;
+    throw error;
+  }
 }

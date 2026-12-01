@@ -13,20 +13,35 @@ import { createAPIHandler } from 'filesystem-routing/api';
 import routes from 'virtual:file-routes';
 
 import { platform } from './lib/config';
-import { ensureFreshTokens } from './server/lucky';
+import { GOOGLE_RETURN_PATH, GOOGLE_SIGN_IN_PATH } from './server/google';
+import { ensureFreshTokens, needsUsername } from './server/lucky';
 
-/** Pages a signed-out visitor may open. `/` is the landing page. */
-const PUBLIC_PAGES = ['/', '/entrar', '/recuperar-senha'];
+/**
+ * Pages a signed-out visitor may open. `/` is the landing page; the Google
+ * routes start a sign-in and take it back.
+ */
+const PUBLIC_PAGES = ['/', '/entrar', '/recuperar-senha', GOOGLE_SIGN_IN_PATH, GOOGLE_RETURN_PATH];
 
 /** Where a member lands: the landing page sells what they already have. */
 const MEMBERS_HOME = '/inicio';
 
 /**
+ * Where a member who came in with Google makes their username, the first
+ * time: until they do, every members' page sends them here.
+ */
+const USERNAME_PAGE = '/nome-de-usuario';
+
+const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
+
+/**
  * The BFF's session gate. Before anything renders (so a new cookie still
  * makes it into the response head) it refreshes the member's API tokens
- * when they are about to expire. Then a page load outside PUBLIC_PAGES
- * without a session redirects to `/entrar`, and a member who opens the
- * landing page goes to their home instead.
+ * when they are about to expire. Then, for a page load:
+ *
+ * - signed out, a page outside PUBLIC_PAGES redirects to `/entrar`;
+ * - signed in with the placeholder username of a Google sign-up, a page
+ *   outside PUBLIC_PAGES redirects to USERNAME_PAGE, and `/` too;
+ * - signed in otherwise, `/` and USERNAME_PAGE go to their home.
  *
  * Server function calls pass through with whatever session they have; the
  * API's own 401 sends the member to `/entrar` from there (src/server/lucky.ts).
@@ -42,14 +57,18 @@ const session: StartMiddleware = async (event, next) => {
     event.request.method === 'GET' &&
     (event.request.headers.get('accept') ?? '').includes('text/html');
 
+  // The status and any cookie written here land on the redirects below too.
   const signedIn = await ensureFreshTokens();
-  if (isPage && !signedIn && !PUBLIC_PAGES.includes(pathname)) {
-    // The status and the cookie written above land on this response too.
-    return new Response(null, { status: 302, headers: { location: '/entrar' } });
+  if (!isPage) return next();
+  const isPublic = PUBLIC_PAGES.includes(pathname);
+
+  if (!signedIn) return isPublic ? next() : redirect('/entrar');
+  if (await needsUsername()) {
+    return pathname === USERNAME_PAGE || (isPublic && pathname !== '/')
+      ? next()
+      : redirect(USERNAME_PAGE);
   }
-  if (isPage && signedIn && pathname === '/') {
-    return new Response(null, { status: 302, headers: { location: MEMBERS_HOME } });
-  }
+  if (pathname === '/' || pathname === USERNAME_PAGE) return redirect(MEMBERS_HOME);
   return next();
 };
 

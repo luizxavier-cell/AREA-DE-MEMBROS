@@ -2,13 +2,13 @@
 // Tudo aqui será substituído pela API quando o backend existir — a única
 // porta de entrada para estes dados é src/lib/api.ts.
 import type {
-  Announcement,
-  ChatMessage,
   Course,
   Faq,
   Lesson,
   LessonKind,
   LiveEvent,
+  MemberNotification,
+  Notice,
   Material,
   Member,
   Progress,
@@ -61,7 +61,12 @@ export const mentorBio =
   'Expert em gestão de tráfego. Há anos à frente de gerenciadores de anúncios, ensina o método real que usa no dia a dia: da estrutura da primeira campanha até as decisões de escala.';
 
 /** Prototype values: any other password signs in, any other code is rejected. */
-export const mockAuth = { wrongPassword: 'senha-errada', resetCode: '123456' };
+export const mockAuth = {
+  wrongPassword: 'senha-errada',
+  resetCode: '123456',
+  /** A username another member already has. */
+  takenUsername: 'ana.souza',
+};
 
 export const courses: Course[] = [
   {
@@ -487,28 +492,6 @@ export function initialProgress(): Progress {
   };
 }
 
-export const announcements: Announcement[] = [
-  {
-    id: 'mentoria-novembro',
-    title: 'Mentoria de novembro confirmada',
-    body: 'O encontro será no dia 18, às 20h. Envie suas perguntas pelo chat até o dia 16.',
-    publishedAt: '2026-11-08',
-    pinned: true,
-  },
-  {
-    id: 'modulo-monetizacao',
-    title: 'Módulo de Monetização chega em dezembro',
-    body: 'As três aulas finais do Método Criador Essencial serão liberadas no dia 1º de dezembro.',
-    publishedAt: '2026-11-03',
-  },
-  {
-    id: 'kit-atualizado',
-    title: 'Kit de Templates atualizado',
-    body: 'Incluímos o calendário editorial de 2027 e um novo modelo de proposta comercial.',
-    publishedAt: '2026-10-27',
-  },
-];
-
 export const nextLive: LiveEvent = {
   id: 'mentoria-11',
   title: 'Mentoria #11 — Metas para 2027',
@@ -518,54 +501,65 @@ export const nextLive: LiveEvent = {
   joinUrl: '#',
 };
 
-export const chatMessages: ChatMessage[] = [
+/** The Creator's notices to the member (the Avisos page), newest first. */
+export const notices: Notice[] = [
   {
-    id: 'msg-1',
-    from: 'creator',
-    text: 'Oi, Ana! Vi que você terminou o módulo de Posicionamento. Como foi?',
-    sentAt: '2026-11-09T14:02:00-03:00',
+    id: 'aviso-4',
+    text: 'Bom dia! A gravação da mentoria de ontem já está no curso Mentorias ao Vivo. Assistam até o fim: no último bloco eu mostro a conta que separa campanha boa de campanha cara. 🚀',
+    sentAt: '2026-11-19T09:12:00-03:00',
   },
   {
-    id: 'msg-2',
-    from: 'member',
-    text: 'Oi, Luiz! Adorei.',
-    sentAt: '2026-11-09T14:10:00-03:00',
+    id: 'aviso-3',
+    text: 'Hoje às 20h tem mentoria ao vivo: metas para 2027 e como planejar o orçamento de TikTok Ads e Meta Ads para o primeiro trimestre.\n\nTraga suas dúvidas!',
+    sentAt: '2026-11-18T10:30:00-03:00',
   },
   {
-    id: 'msg-3',
-    from: 'member',
-    text: 'Só fiquei com uma dúvida na parte da persona: posso ter mais de uma, ou isso acaba diluindo a mensagem do meu perfil?',
-    sentAt: '2026-11-09T14:11:00-03:00',
+    id: 'aviso-2',
+    text: 'O módulo de Monetização chega no dia 1º de dezembro. São três aulas novas no Método Criador Essencial.',
+    sentAt: '2026-11-03T16:45:00-03:00',
   },
   {
-    id: 'msg-4',
-    from: 'creator',
-    text: 'Boa pergunta! No começo, fique com uma só.',
-    sentAt: '2026-11-09T14:30:00-03:00',
+    id: 'aviso-1',
+    text: 'Seja bem-vindo à área de membros! Comece pelo curso "Comece por aqui": em 15 minutos você entende como tudo funciona.',
+    sentAt: '2026-10-27T08:00:00-03:00',
+  },
+];
+
+/** The bell's notifications, newest first; the first two not seen yet. */
+export const notifications: MemberNotification[] = [
+  {
+    id: 'notificacao-1',
+    text: 'Luiz Xavier publicou uma nova aula',
+    detail: 'Roteiros que prendem a atenção',
+    href: '/cursos/metodo-criador/aulas/roteiros',
+    createdAt: '2026-11-19T08:40:00-03:00',
+    seen: false,
+    actor: { name: 'Luiz Xavier', photoUrl: creatorPhoto },
   },
   {
-    id: 'msg-5',
-    from: 'creator',
-    text: 'Quando você fala com todo mundo, ninguém sente que é com ele. Depois que o perfil ganhar tração, dá para abrir uma segunda persona e testar com uma série de conteúdos separada.',
-    sentAt: '2026-11-09T14:31:00-03:00',
+    id: 'notificacao-2',
+    text: 'Luiz Xavier respondeu ao seu comentário',
+    detail: 'Isso! Comece com um criativo por conjunto e só depois teste variações.',
+    href: '/cursos/metodo-criador/aulas/roteiros',
+    createdAt: '2026-11-18T22:05:00-03:00',
+    seen: false,
+    actor: { name: 'Luiz Xavier', photoUrl: creatorPhoto },
   },
   {
-    id: 'msg-6',
-    from: 'member',
-    text: 'Faz total sentido, obrigada!',
-    sentAt: '2026-11-10T09:15:00-03:00',
+    id: 'notificacao-3',
+    text: 'Luiz Xavier está ao vivo agora',
+    detail: 'Mentoria #11 — Metas para 2027',
+    createdAt: '2026-11-18T20:00:00-03:00',
+    seen: true,
+    actor: { name: 'Luiz Xavier', photoUrl: creatorPhoto },
   },
   {
-    id: 'msg-7',
-    from: 'member',
-    text: 'Vou refazer o exercício hoje:\n1. Escolher a persona principal\n2. Reescrever a bio\n3. Planejar os próximos 5 posts',
-    sentAt: '2026-11-10T09:16:00-03:00',
-  },
-  {
-    id: 'msg-8',
-    from: 'creator',
-    text: 'Perfeito 👏',
-    sentAt: '2026-11-10T11:48:00-03:00',
+    id: 'notificacao-4',
+    text: '@marina.reis curtiu seu comentário',
+    detail: 'Funcionou demais aqui, o CPA caiu pela metade!',
+    createdAt: '2026-11-12T14:20:00-03:00',
+    seen: true,
+    actor: { name: '@marina.reis' },
   },
 ];
 
