@@ -50,7 +50,7 @@ export const member: Member = {
 
 /** The example creator's bio, as the channel's brand would send it. */
 export const mentorBio =
-  'Gestor de tráfego e mentor. Há anos à frente de contas de anúncios, ensina o método que usa no dia a dia: da estrutura da primeira campanha às decisões de escala.';
+  'Expert em gestão de tráfego. Há anos à frente de gerenciadores de anúncios, ensina o método real que usa no dia a dia: da estrutura da primeira campanha até as decisões de escala.';
 
 /** Prototype values: any other password signs in, any other code is rejected. */
 export const mockAuth = { wrongPassword: 'senha-errada', resetCode: '123456' };

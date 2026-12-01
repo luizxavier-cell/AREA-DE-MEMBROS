@@ -12,14 +12,14 @@ export const route = {
   preload: () => void getHub(),
 } satisfies RouteDefinition;
 
-const DESCRIPTION = `${platform.name}: cursos e mentorias de tráfego pago em um só lugar, do primeiro anúncio à escala.`;
+const DESCRIPTION = `A ${platform.name} reúne em um só lugar todo o conhecimento que você precisa pra dominar do básico ao avançado sobre TikTok Ads e Meta Ads.`;
 
 export default function LandingPage() {
   const hub = createMemo(() => getHub());
 
   return (
     <>
-      <Title>{`${platform.name} · Cursos e mentorias de tráfego pago`}</Title>
+      <Title>{`${platform.name} · TikTok Ads e Meta Ads do básico ao avançado`}</Title>
       <Meta name="description" content={DESCRIPTION} />
       <Meta property="og:title" content={platform.name} />
       <Meta property="og:description" content={DESCRIPTION} />

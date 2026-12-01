@@ -14,9 +14,8 @@ import {
 
 import { platform } from '../lib/config';
 import type { Hub, HubCourse, HubMentor } from '../lib/types';
-import { cn, formatDuration, initials, plural } from '../lib/utils';
+import { cn, formatDuration, initials } from '../lib/utils';
 import { paths } from '../router';
-import { CourseCard } from './course-card';
 import { CourseCover } from './course-cover';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 import { buttonVariants } from './ui/button';
@@ -33,8 +32,8 @@ import { Astronaut, Planet, Starfield } from './space';
 import { Wordmark } from './wordmark';
 
 // The landing page: what a visitor sees at `/` before they have an account.
-// It sells the hub — courses and mentoring on paid traffic — and never calls
-// it a members area.
+// It sells the hub — modules, weekly lives and direct support on TikTok Ads and
+// Meta Ads — and never calls it a members area.
 //
 // It has a look of its own, apart from the platform's: outer space. Always
 // dark, deep blue with ice cyan (`dark luxe`, see src/app.css), over a sky of
@@ -74,13 +73,11 @@ type LandingProps = {
 };
 
 export function Landing(props: LandingProps) {
-  const mentorName = () => props.hub.mentor?.name;
-  const firstName = () => mentorName()?.split(' ')[0];
 
   return (
     <div class="dark luxe relative isolate flex min-h-svh flex-col overflow-x-clip bg-background text-foreground">
       <Starfield />
-      <Header checkoutUrl={props.checkoutUrl} hasCourses={props.hub.courses.length > 0} />
+      <Header checkoutUrl={props.checkoutUrl} />
 
       <main class="flex-1">
         <Hero hub={props.hub} checkoutUrl={props.checkoutUrl} />
@@ -99,7 +96,7 @@ export function Landing(props: LandingProps) {
               class="md:col-span-2"
               delay={0}
               icon={GraduationCap}
-              title="Cursos"
+              title="Módulos"
               text="Trilhas organizadas, do fundamento à escala, para assistir no seu ritmo, com o seu progresso salvo aula a aula."
               glow
             />
@@ -107,14 +104,14 @@ export function Landing(props: LandingProps) {
               class="paper"
               delay={120}
               icon={Users}
-              title="Mentorias"
+              title="Semanal"
               text="Encontros ao vivo para destravar campanhas, tirar dúvidas e ajustar a rota."
             />
             <Tile
               delay={0}
               icon={MessagesSquare}
-              title="Canal direto"
-              text={`Converse com ${firstName() ?? 'o seu mentor'} pelo chat e receba os avisos em primeira mão.`}
+              title="Suporte Direto"
+              text="Tire todas as suas dúvidas ao vivo pelo nosso Suporte Direto em primeira mão."
             />
             <Tile
               class="md:col-span-2"
@@ -126,59 +123,26 @@ export function Landing(props: LandingProps) {
           </ul>
         </section>
 
-        <Show when={props.hub.courses.length > 0}>
-          <section id="cursos" class={cn(anchor, 'border-t')} aria-labelledby="cursos-titulo">
-            <div class={cn(section, 'py-24 sm:py-32')}>
-              <div
-                ref={reveal()}
-                class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between"
-              >
-                <div>
-                  <p class={eyebrow}>Cursos</p>
-                  <h2 id="cursos-titulo" class={cn(heading, 'mt-4')}>
-                    Escolha por onde <Accent>começar</Accent>
-                  </h2>
-                </div>
-                <p class="max-w-sm text-muted-foreground">
-                  Tudo o que está no hub hoje. Você assiste na ordem que fizer sentido para o seu
-                  momento.
-                </p>
-              </div>
-              <ul class="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                <For each={props.hub.courses} keyed={(entry) => entry.course.id}>
-                  {(entry, index) => (
-                    <li ref={reveal({ delay: () => (index() % 3) * 90 })}>
-                      <CourseCard
-                        // The lock is about a member's plan; here every course is on offer.
-                        course={{ ...entry().course, access: 'liberado' }}
-                        meta={courseMeta(entry())}
-                        href="#acesso"
-                      />
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </div>
-          </section>
-        </Show>
-
-        <section id="mentorias" class={cn(anchor, 'border-t')} aria-labelledby="mentorias-titulo">
+        <section
+          id="acompanhamento"
+          class={cn(anchor, 'border-t')}
+          aria-labelledby="acompanhamento-titulo"
+        >
           <div class={cn(section, 'grid gap-14 py-24 sm:py-32 lg:grid-cols-[1fr_1.2fr]')}>
             <div ref={reveal()} class="lg:sticky lg:top-28 lg:self-start">
-              <p class={eyebrow}>Mentorias</p>
-              <h2 id="mentorias-titulo" class={cn(heading, 'mt-4')}>
+              <h2 id="acompanhamento-titulo" class={heading}>
                 Ninguém escala <Accent>sozinho.</Accent>
               </h2>
               <p class="mt-5 max-w-md text-muted-foreground">
-                Curso ensina o método. A mentoria coloca o método na sua conta de anúncios, com
-                alguém olhando junto com você.
+                Na {platform.name} você aprende o método, porém mais importante que isso é o
+                acompanhamento diário que você recebe do começo até a escala da sua operação.
               </p>
             </div>
             <ol class="border-t">
               <Row
                 number={1}
                 title="Encontros ao vivo"
-                text="Mentorias em grupo, com espaço para as suas perguntas."
+                text="Aulas em grupo, com espaço para as suas perguntas."
               />
               <Row
                 number={2}
@@ -249,7 +213,7 @@ export function Landing(props: LandingProps) {
               <Step
                 number={3}
                 title="Assista, aplique e escale"
-                text="Siga as aulas, leve as dúvidas para a mentoria e volte para a conta de anúncios."
+                text="Siga as aulas, leve suas dúvidas para a Live e volte para a conta de anúncios."
               />
             </ol>
           </div>
@@ -302,8 +266,7 @@ export function Landing(props: LandingProps) {
               O seu próximo nível <Accent>começa aqui.</Accent>
             </h2>
             <p class="mx-auto mt-6 max-w-xl text-lg text-foreground/75">
-              Cursos, mentorias e canal direto com {mentorName() ?? 'o mentor'}: tudo no{' '}
-              {platform.name}.
+              Módulos, Lives semanais e Suporte Direto: tudo na {platform.name}.
             </p>
             <div class="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Actions checkoutUrl={props.checkoutUrl} />
@@ -322,14 +285,9 @@ export function Landing(props: LandingProps) {
   );
 }
 
-const courseMeta = (entry: HubCourse) =>
-  entry.lessonCount > 0
-    ? `${plural(entry.lessonCount, 'aula', 'aulas')} · ${formatDuration(entry.durationSec)}`
-    : 'Em breve';
-
 const faqs = [
   {
-    question: `Para quem é o ${platform.name}?`,
+    question: `Para quem é a ${platform.name}?`,
     answer:
       'Para quem quer aprender tráfego pago desde a primeira campanha e para quem já anuncia e quer escalar com método e acompanhamento.',
   },
@@ -344,7 +302,7 @@ const faqs = [
       'Sim. O hub abre no navegador do celular, do tablet e do computador, e o seu progresso acompanha você.',
   },
   {
-    question: 'E se eu perder uma mentoria ao vivo?',
+    question: 'E se eu perder uma Live?',
     answer: 'A gravação fica disponível no hub, junto dos cursos.',
   },
   {
@@ -361,7 +319,7 @@ const pill = (size: 'sm' | 'lg') =>
     size === 'lg' ? 'glow h-13 px-8 text-sm max-sm:w-full' : 'h-9 px-4 text-xs',
   );
 
-function Header(props: { checkoutUrl?: string; hasCourses: boolean }) {
+function Header(props: { checkoutUrl?: string }) {
   const link =
     'rounded-sm outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50';
   return (
@@ -372,14 +330,6 @@ function Header(props: { checkoutUrl?: string; hasCourses: boolean }) {
           aria-label="Seções da página"
           class="hidden items-center gap-8 text-sm text-muted-foreground md:flex"
         >
-          <Show when={props.hasCourses}>
-            <a href="#cursos" class={link}>
-              Cursos
-            </a>
-          </Show>
-          <a href="#mentorias" class={link}>
-            Mentorias
-          </a>
           <a href="#duvidas" class={link}>
             Dúvidas
           </a>
@@ -512,8 +462,8 @@ function Hero(props: LandingProps) {
           class={cn(enter, 'mx-auto mt-7 max-w-xl text-lg text-pretty text-foreground/75')}
           style={{ 'animation-delay': '800ms' }}
         >
-          O {platform.name} reúne em um só lugar os cursos, as mentorias e o acompanhamento para
-          você dominar o tráfego pago, do primeiro anúncio à escala.
+          A {platform.name} reúne em um só lugar todo o conhecimento que você precisa pra dominar do
+          básico ao avançado sobre TikTok Ads e Meta Ads.
         </p>
         <div
           class={cn(enter, 'mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row')}
@@ -605,7 +555,7 @@ function Preview(props: { courses: HubCourse[]; mentor?: string }) {
         <span class="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Icon icon={Radio} class="size-4" />
         </span>
-        Mentorias ao vivo
+        Lives semanais
       </p>
       <p class={cn(chip, '-right-12 bottom-[32%] [animation-delay:-2s]')}>
         <span class="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -617,7 +567,7 @@ function Preview(props: { courses: HubCourse[]; mentor?: string }) {
   );
 }
 
-const MARQUEE = ['Cursos', 'Mentorias', 'Tráfego pago', 'Escala', 'Legado'];
+const MARQUEE = ['TikTok Ads', 'Meta Ads', 'Tráfego pago', 'Escala', 'Legado'];
 
 /** A slow band of the page's words, between the opening and the numbers. Decorative. */
 function Marquee() {

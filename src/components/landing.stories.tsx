@@ -95,8 +95,6 @@ export const SemDadosDoCanal: Story = {
   name: 'Sem dados do canal',
   args: { hub: { mentor: null, courses: [] } },
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole('heading', { name: 'Escolha por onde começar' })).toBeNull();
-    await expect(canvas.queryByRole('link', { name: 'Cursos' })).toBeNull();
     await revealed(canvas.getByRole('heading', { name: 'Ninguém escala sozinho.' }));
   },
 };
