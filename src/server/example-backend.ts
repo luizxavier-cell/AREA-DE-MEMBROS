@@ -17,15 +17,8 @@ import * as data from '../lib/mock-data';
 import { lessonKey } from '../lib/progress';
 import type { Course, Hub, Progress } from '../lib/types';
 
-/**
- * The example creator's photo. A file in public/, not an image import: on the
- * server (the demo) an import only this module makes never reaches the
- * client's assets, so its URL would lead nowhere.
- */
-const CREATOR_PHOTO = '/images/demo-creator.jpg';
-
 let progress = data.initialProgress();
-let photoUrl: string | null = CREATOR_PHOTO;
+let photoUrl: string | null = data.creatorPhoto;
 
 const clone = <T>(value: T): T => structuredClone(value);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -48,7 +41,7 @@ export function seedProgress(next: Progress = data.initialProgress()) {
  * Swaps the creator's profile photo, e.g. null for a channel without one.
  * No argument restores the example photo.
  */
-export function seedCreatorPhoto(next: string | null = CREATOR_PHOTO) {
+export function seedCreatorPhoto(next: string | null = data.creatorPhoto) {
   photoUrl = next;
   revalidate('creator-photo');
 }

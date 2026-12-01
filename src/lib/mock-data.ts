@@ -48,6 +48,14 @@ export const member: Member = {
   memberSince: '2026-03-14',
 };
 
+/**
+ * The example creator's photo, as the channel's profile_asset would send it.
+ * A file in public/, not an image import: on the server (the demo) an import
+ * only the server makes never reaches the client's assets, so its URL would
+ * lead nowhere.
+ */
+export const creatorPhoto = '/images/demo-creator.jpg';
+
 /** The example creator's bio, as the channel's brand would send it. */
 export const mentorBio =
   'Expert em gestão de tráfego. Há anos à frente de gerenciadores de anúncios, ensina o método real que usa no dia a dia: da estrutura da primeira campanha até as decisões de escala.';

@@ -2,9 +2,8 @@ import type { Meta, StoryObj } from 'storybook-solidjs-vite';
 import { expect, waitFor } from 'storybook/test';
 
 import banner from '../assets/auth-panel.jpg?w=1600&format=jpg&as=picture';
-import photo from '../assets/auth-panel.jpg?w=320&h=320&fit=cover&format=jpg&as=picture';
 import { platform } from '../lib/config';
-import { courses, mentorBio } from '../lib/mock-data';
+import { courses, creatorPhoto, mentorBio } from '../lib/mock-data';
 import type { Hub } from '../lib/types';
 import { Landing } from './landing';
 
@@ -12,7 +11,7 @@ import { Landing } from './landing';
 // from the CreatorChannel (its brand and its trails).
 
 const hub: Hub = {
-  mentor: { name: platform.creator.name, bio: mentorBio, photoUrl: photo.img.src },
+  mentor: { name: platform.creator.name, bio: mentorBio, photoUrl: creatorPhoto },
   bannerUrl: banner.img.src,
   courses: courses.map((course) => {
     const lessons = course.modules.flatMap((module) => module.lessons);
