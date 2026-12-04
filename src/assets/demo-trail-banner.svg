@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <!-- A stand-in for a trail's banner_asset in the stories: 16:9, its title
+       drawn in at the left and an illustration at the right, like the ones
+       creators upload. -->
+  <defs>
+    <radialGradient id="glow" cx="0.75" cy="0.45" r="0.7">
+      <stop offset="0" stop-color="#5b21b6" />
+      <stop offset="0.55" stop-color="#1e0a3c" />
+      <stop offset="1" stop-color="#07030f" />
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#6d28d9" />
+      <stop offset="1" stop-color="#a78bfa" />
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#glow)" />
+  <g font-family="Arial Black, Helvetica, sans-serif" font-weight="900">
+    <text x="72" y="320" font-size="118" fill="#ffffff">Método</text>
+    <text x="72" y="460" font-size="150" fill="#a855f7">Criador</text>
+  </g>
+  <path d="M72 520 Q 420 470 760 515" stroke="#9333ea" stroke-width="14" fill="none" stroke-linecap="round" />
+  <g transform="translate(860 170)">
+    <rect x="0" y="260" width="60" height="120" rx="8" fill="url(#bar)" />
+    <rect x="85" y="200" width="60" height="180" rx="8" fill="url(#bar)" />
+    <rect x="170" y="130" width="60" height="250" rx="8" fill="url(#bar)" />
+    <rect x="255" y="50" width="60" height="330" rx="8" fill="url(#bar)" />
+    <path d="M-20 230 C 100 160 200 120 330 10" stroke="#c4b5fd" stroke-width="16" fill="none" stroke-linecap="round" />
+    <path d="M300 0 L 350 -10 L 335 40 Z" fill="#c4b5fd" />
+  </g>
+</svg>

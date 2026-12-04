@@ -76,9 +76,22 @@ function hash(id: string) {
   return value;
 }
 
+/**
+ * One size of a banner, beside the others in its folder: `…/<uuid>/s.jpg`,
+ * 120×90, up to BANNER_FILE. A signed URL (with a query) is left as it is.
+ */
+const BANNER_SIZE = /\/(?:s|m|g|xg|xxg)\.jpg$/;
+
+/**
+ * The trail's cover: its banner_asset. A listing (the feed) names the image
+ * in `play_endpoint`, the trail's own page (`GET /trails/:id`) in
+ * `play_url`, at its smallest size (s.jpg), so the cover takes the largest
+ * one of the same folder. Without either URL, its largest thumbnail.
+ */
 function coverUrl(asset: ApiAsset | null): string | undefined {
   if (!asset) return undefined;
-  if (asset.play_endpoint?.startsWith('http')) return asset.play_endpoint;
+  const image = asset.play_url ?? asset.play_endpoint;
+  if (image?.startsWith('http')) return image.replace(BANNER_SIZE, `/${BANNER_FILE}`);
   const base = asset.thumbnail?.sources;
   return base ? `${base.replace(/\/$/, '')}/${BANNER_FILE}` : undefined;
 }

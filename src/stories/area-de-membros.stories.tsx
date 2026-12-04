@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from 'storybook-solidjs-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
+import banner from '../assets/demo-trail-banner.svg';
 import {
+  seedCourses,
   seedCreatorPhoto,
   seedNotices,
   seedNotifications,
   seedProgress,
 } from '../server/example-backend';
 import { platform } from '../lib/config';
+import { courses } from '../lib/mock-data';
 import { Screen } from './screen';
 
 // Full screens of the members area, rendered by the real app at each URL.
@@ -57,6 +60,46 @@ export const InicioAlunoNovo: Story = {
     seedProgress({ completed: [], lastLesson: {} });
     return () => seedProgress();
   },
+};
+
+// Trails published before their videos, each with its banner (16:9, its
+// title drawn in): all of them side by side in the "Meus cursos" row, and the
+// featured one's banner whole above the copy, never under it.
+const trailsWithBanners = () =>
+  courses
+    .filter((course) => course.access === 'liberado')
+    .map((course) => ({
+      ...course,
+      coverUrl: banner,
+      modules: [{ id: 'aulas', title: 'Aulas', lessons: [] }],
+    }));
+
+const seedTrailsWithBanners = () => {
+  seedCourses(trailsWithBanners());
+  seedProgress({ completed: [], lastLesson: {} });
+  return () => {
+    seedCourses();
+    seedProgress();
+  };
+};
+
+export const InicioTrilhasSemAulas: Story = {
+  name: 'Início — trilhas com banner, sem aulas',
+  args: { url: '/inicio' },
+  beforeEach: seedTrailsWithBanners,
+  play: async ({ canvas }) => {
+    const row = await canvas.findByRole('region', { name: /Meus cursos/ });
+    await expect(within(row).getAllByText('Aulas em breve')).toHaveLength(
+      trailsWithBanners().length,
+    );
+  },
+};
+
+export const InicioTrilhasSemAulasCelular: Story = {
+  name: 'Início — trilhas com banner, celular',
+  args: { url: '/inicio' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  beforeEach: seedTrailsWithBanners,
 };
 
 export const MeusCursos: Story = { name: 'Meus cursos', args: { url: '/cursos' } };

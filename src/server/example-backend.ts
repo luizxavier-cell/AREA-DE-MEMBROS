@@ -30,6 +30,7 @@ import { usernameProblem } from '../lib/username';
 import type { GoogleSignIn, UsernameResult } from './backend';
 
 let progress = data.initialProgress();
+let courses: Course[] = structuredClone(data.courses);
 let photoUrl: string | null = data.creatorPhoto;
 let notices: Notice[] = structuredClone(data.notices);
 let unreadNotices = 2;
@@ -51,6 +52,16 @@ const revalidate = (key: string) => {
 export function seedProgress(next: Progress = data.initialProgress()) {
   progress = clone(next);
   revalidate('progress');
+}
+
+/**
+ * Swaps the member's courses, e.g. trails published before their videos.
+ * No argument restores the example courses.
+ */
+export function seedCourses(next: Course[] = data.courses) {
+  courses = clone(next);
+  revalidate('courses');
+  revalidate('course');
 }
 
 /**
@@ -86,11 +97,11 @@ export async function readHub(): Promise<Hub> {
 }
 
 export async function listCourses(): Promise<Course[]> {
-  return clone(data.courses);
+  return clone(courses);
 }
 
 export async function findCourse(id: string): Promise<Course | null> {
-  return clone(data.courses.find((course) => course.id === id) ?? null);
+  return clone(courses.find((course) => course.id === id) ?? null);
 }
 
 export async function readProgress(): Promise<Progress> {
@@ -98,7 +109,7 @@ export async function readProgress(): Promise<Progress> {
 }
 
 export async function lessonVideoUrl(courseId: string, lessonId: string): Promise<string | null> {
-  const course = data.courses.find((item) => item.id === courseId);
+  const course = courses.find((item) => item.id === courseId);
   const lessons = course?.modules.flatMap((module) => module.lessons) ?? [];
   return lessons.find((lesson) => lesson.id === lessonId)?.videoUrl ?? null;
 }

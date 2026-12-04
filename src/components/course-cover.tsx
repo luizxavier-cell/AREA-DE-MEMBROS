@@ -109,12 +109,20 @@ export function CourseCover(props: CourseCoverProps) {
  */
 export function CourseBackdrop(props: {
   course: Pick<Course, 'hue' | 'icon' | 'coverUrl'>;
+  /**
+   * Keeps the art at 16:9 from the top instead of filling the billboard's
+   * height, so a banner with its title drawn in is never cropped.
+   */
+  whole?: boolean;
   class?: string;
 }) {
   return (
     <div aria-hidden="true" class={cn('pointer-events-none absolute inset-0 -z-10', props.class)}>
       <div
-        class="billboard-fade absolute inset-x-0 top-0 h-72 overflow-hidden md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[72%]"
+        class={cn(
+          'billboard-fade absolute inset-x-0 top-0 h-72 overflow-hidden md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[72%]',
+          props.whole && 'md:bottom-auto md:aspect-video',
+        )}
         style={{ 'background-image': coverGradient(props.course.hue) }}
       >
         <Show

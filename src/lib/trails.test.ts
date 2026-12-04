@@ -76,6 +76,27 @@ describe('toCourse', () => {
       'https://cdn.example/banner.jpg',
     );
 
+    // The trail's own page (GET /trails/:id) sends the image as play_url.
+    const detail = asset({ type: 'Image', play_url: 'https://cdn.example/detail.jpg' });
+    delete detail.play_endpoint;
+    expect(toCourse(trail({ banner_asset: detail }), []).coverUrl).toBe(
+      'https://cdn.example/detail.jpg',
+    );
+
+    // The API names the smallest size (s.jpg, 120×90): the cover takes the largest.
+    const small = asset({
+      type: 'image',
+      play_endpoint: 'https://media.example/public/trails/b1/s.jpg',
+    });
+    expect(toCourse(trail({ banner_asset: small }), []).coverUrl).toBe(
+      'https://media.example/public/trails/b1/xxg.jpg',
+    );
+    // A signed one stays as it is: its signature covers the file it names.
+    const signed = asset({ type: 'image', play_endpoint: 'https://media.example/b2/s.jpg?sig=x' });
+    expect(toCourse(trail({ banner_asset: signed }), []).coverUrl).toBe(
+      'https://media.example/b2/s.jpg?sig=x',
+    );
+
     const thumb = asset({ play_endpoint: null, thumbnail: { sources: 'https://cdn.example/t/' } });
     expect(toCourse(trail({ banner_asset: thumb }), []).coverUrl).toBe(
       'https://cdn.example/t/xxg.jpg',

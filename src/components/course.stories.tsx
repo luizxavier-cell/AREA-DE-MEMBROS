@@ -1,6 +1,8 @@
 import { createJSXDecorator, type Meta, type StoryObj } from 'storybook-solidjs-vite';
 import { For } from 'solid-js';
+import { expect } from 'storybook/test';
 
+import banner from '../assets/demo-trail-banner.svg';
 import { courses, initialProgress } from '../lib/mock-data';
 import { courseStats, findLesson, isModuleReleased, lessonKey } from '../lib/progress';
 import type { Course } from '../lib/types';
@@ -57,6 +59,20 @@ export const Locked: Story = {
 
 export const ComingSoon: Story = {
   args: { course: course('fotografia-mobile') },
+};
+
+/** A trail published before its videos: its banner (`banner_asset`) as the cover. */
+const noLessons: Course = {
+  ...course('marca-pessoal'),
+  coverUrl: banner,
+  modules: [{ id: 'aulas', title: 'Aulas', lessons: [] }],
+};
+
+export const NoLessonsYet: Story = {
+  args: { course: noLessons, stats: courseStats(noLessons, progress) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Aulas em breve')).toBeVisible();
+  },
 };
 
 export const Grid: Story = {

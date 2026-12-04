@@ -66,6 +66,8 @@ export function CourseCard(props: CourseCardProps) {
       return `Lançamento em ${formatDate(props.course.launchAt)}`;
     if (props.stats?.status === 'concluido') return 'Concluído';
     if (props.stats?.status === 'em-andamento') return `${props.stats.percent}% concluído`;
+    // A trail published before its videos are up.
+    if (lessonCount() === 0) return 'Aulas em breve';
     return `${plural(lessonCount(), 'aula', 'aulas')} · ${formatDuration(durationSec())}`;
   };
 
@@ -84,22 +86,30 @@ export function CourseCard(props: CourseCardProps) {
         <Show when={locked()}>
           <div class="absolute inset-0 bg-black/45 backdrop-grayscale-[60%]" />
         </Show>
-        <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/45 to-transparent px-3 pt-10 pb-3">
-          <h3 class="line-clamp-2 text-sm leading-snug font-semibold text-white">
-            {props.course.title}
-          </h3>
-          <p class="mt-0.5 truncate text-xs text-white/80">{meta()}</p>
-        </div>
+        {/* The generated art carries the title; a banner (the creator's own
+            picture, often with its title drawn in) is left uncovered, with
+            the title below it. */}
+        <Show when={!props.course.coverUrl}>
+          <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/45 to-transparent px-3 pt-10 pb-3">
+            <h3 class="line-clamp-2 text-sm leading-snug font-semibold text-white">
+              {props.course.title}
+            </h3>
+            <p class="mt-0.5 truncate text-xs text-white/80">{meta()}</p>
+          </div>
+        </Show>
         <TileMark done={props.stats?.status === 'concluido'} locked={locked()} />
         <Show when={props.stats?.status === 'em-andamento' ? props.stats : undefined}>
           {(stats) => (
-            <TileProgress
-              value={stats().percent}
-              label={`Progresso em ${props.course.title}`}
-            />
+            <TileProgress value={stats().percent} label={`Progresso em ${props.course.title}`} />
           )}
         </Show>
       </div>
+      <Show when={props.course.coverUrl}>
+        <div class="px-0.5 pt-2.5">
+          <h3 class="line-clamp-2 text-sm leading-snug font-semibold">{props.course.title}</h3>
+          <p class="mt-0.5 truncate text-xs text-muted-foreground">{meta()}</p>
+        </div>
+      </Show>
     </a>
   );
 }

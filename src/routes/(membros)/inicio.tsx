@@ -4,20 +4,14 @@ import { For, Show, createMemo } from 'solid-js';
 import { Info, Play, RotateCcw } from 'lucide';
 
 import { Billboard, BillboardProgress, Eyebrow, billboardButton } from '../../components/billboard';
-import { CourseCard, PosterCard } from '../../components/course-card';
+import { CourseCard } from '../../components/course-card';
 import { Rail } from '../../components/rail';
 import { Icon } from '../../components/ui/icon';
 import { getCourses, getMember, getProgress } from '../../lib/api';
 import { platform } from '../../lib/config';
-import {
-  courseStats,
-  isModuleReleased,
-  lessonKey,
-  type CourseStats,
-  type CourseStatus,
-} from '../../lib/progress';
-import type { Course, Progress } from '../../lib/types';
-import { formatClock, formatDayMonth, formatDuration, plural } from '../../lib/utils';
+import { courseStats, type CourseStats, type CourseStatus } from '../../lib/progress';
+import type { Course } from '../../lib/types';
+import { formatDuration, plural } from '../../lib/utils';
 import { paths } from '../../router';
 
 export const route = {
@@ -73,6 +67,15 @@ export default function Home() {
 
   const storefront = createMemo(() => courses().filter((course) => course.access !== 'liberado'));
 
+  // Every trail of the plan side by side in one row, in the order the creator
+  // made them, each with its banner as the cover: their lessons are on the
+  // course page.
+  const mine = createMemo(() =>
+    courses()
+      .filter((course) => course.access === 'liberado')
+      .map((course) => ({ course, stats: courseStats(course, progress()) })),
+  );
+
   return (
     <>
       <Title>{`Início · ${platform.name}`}</Title>
@@ -108,9 +111,19 @@ export default function Home() {
           </Rail>
         </Show>
 
-        <For each={enrolled()} keyed={(entry) => entry.course.id}>
-          {(entry) => <CourseRail entry={entry()} progress={progress()} />}
-        </For>
+        <Show when={mine().length > 0}>
+          <Rail title="Meus cursos" href={String(paths.cursos())}>
+            <For each={mine()} keyed={(entry) => entry.course.id}>
+              {(entry) => (
+                <CourseCard
+                  course={entry().course}
+                  stats={entry().stats}
+                  class="w-64 sm:w-72 lg:w-80"
+                />
+              )}
+            </For>
+          </Rail>
+        </Show>
 
         <Show when={storefront().length > 0}>
           <Rail title="Disponíveis para você">
@@ -140,8 +153,10 @@ function HomeBillboard(props: { entry: Entry; firstName: string }) {
           {course().title}
         </h1>
         <p class="text-sm text-muted-foreground">
-          {course().level} · {plural(lessonCount(), 'aula', 'aulas')} ·{' '}
-          {formatDuration(stats().durationSec)}
+          {course().level} ·{' '}
+          {lessonCount() === 0
+            ? 'Aulas em breve'
+            : `${plural(lessonCount(), 'aula', 'aulas')} · ${formatDuration(stats().durationSec)}`}
         </p>
       </div>
       <p class="text-base text-pretty text-foreground/85 md:text-lg">{course().subtitle}</p>
@@ -188,67 +203,5 @@ function HomeBillboard(props: { entry: Entry; firstName: string }) {
         </div>
       </Show>
     </Billboard>
-  );
-}
-
-/**
- * One row per course, as in the reference streaming layout: its modules as
- * posters. A course with a single module shows that module's lessons.
- */
-function CourseRail(props: { entry: Entry; progress: Progress }) {
-  const course = () => props.entry.course;
-  const done = createMemo(() => new Set(props.progress.completed));
-  const isDone = (lessonId: string) => done().has(lessonKey(course().id, lessonId));
-  const lessonHref = (lessonId: string) => String(paths.cursos(course().id).aulas(lessonId));
-
-  const meta = () =>
-    `${plural(course().modules.length, 'módulo', 'módulos')} · ${props.entry.stats.percent}% concluído`;
-
-  return (
-    <Rail title={course().title} meta={meta()} href={String(paths.cursos(course().id))}>
-      <Show
-        when={course().modules.length > 1}
-        fallback={
-          <For each={course().modules[0]?.lessons ?? []} keyed={(lesson) => lesson.id}>
-            {(lesson, index) => (
-              <PosterCard
-                title={lesson().title}
-                meta={formatClock(lesson().durationSec)}
-                number={index() + 1}
-                hue={course().hue}
-                href={lessonHref(lesson().id)}
-                done={isDone(lesson().id)}
-              />
-            )}
-          </For>
-        }
-      >
-        <For each={course().modules} keyed={(module) => module.id}>
-          {(module, index) => {
-            const released = () => isModuleReleased(module());
-            const doneCount = () => module().lessons.filter((lesson) => isDone(lesson.id)).length;
-            // Open the module where the member stopped: its first unfinished lesson.
-            const target = () =>
-              module().lessons.find((lesson) => !isDone(lesson.id)) ?? module().lessons[0];
-            return (
-              <PosterCard
-                title={module().title}
-                meta={
-                  released()
-                    ? plural(module().lessons.length, 'aula', 'aulas')
-                    : `Libera em ${formatDayMonth(module().releaseAt!)}`
-                }
-                number={index() + 1}
-                hue={course().hue}
-                href={released() && target() ? lessonHref(target()!.id) : undefined}
-                percent={Math.round((doneCount() / Math.max(1, module().lessons.length)) * 100)}
-                done={module().lessons.length > 0 && doneCount() === module().lessons.length}
-                locked={!released()}
-              />
-            );
-          }}
-        </For>
-      </Show>
-    </Rail>
   );
 }
