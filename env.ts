@@ -28,7 +28,7 @@ export default {
     // self-hosted (api_only) channel. Sent as X-Edge-Secret, it lets the API
     // count each visitor by their own IP (X-Visitor-IP) instead of this
     // server's. Shown once when issued: keep it out of the client.
-    CHANNEL_API_TOKEN: v.optional(v.pipe(v.string(), v.startsWith('bloom_sk_'))),
+    BLOOM_SPACE_TOKEN: v.optional(v.pipe(v.string(), v.startsWith('bloom_sk_'))),
     // This site's public address (`https://membros.example.com`), where the
     // API sends the browser back from a Google sign-in. Optional: without it
     // the address the request came to is used, in https when the proxy in

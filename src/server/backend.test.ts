@@ -21,7 +21,7 @@ beforeEach(() => {
   process.env.SESSION_SECRET = 's'.repeat(32);
   process.env.API_URL = 'http://api.test';
   process.env.CREATOR_CHANNEL_ID = CHANNEL;
-  process.env.CHANNEL_API_TOKEN = TOKEN;
+  process.env.BLOOM_SPACE_TOKEN = TOKEN;
   calls = [];
   vi.stubGlobal('fetch', async (input: URL, init: RequestInit) => {
     const url = new URL(input);
@@ -33,7 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const key of ['SESSION_SECRET', 'API_URL', 'CREATOR_CHANNEL_ID', 'CHANNEL_API_TOKEN']) {
+  for (const key of ['SESSION_SECRET', 'API_URL', 'CREATOR_CHANNEL_ID', 'BLOOM_SPACE_TOKEN']) {
     delete process.env[key];
   }
 });

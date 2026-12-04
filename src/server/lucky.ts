@@ -47,8 +47,8 @@ const REFRESH_MARGIN_MS = 30_000;
 
 /** The API settings from env.ts, or an error naming what is missing. */
 function settings() {
-  const { API_URL, CREATOR_CHANNEL_ID, CHANNEL_API_TOKEN } = env;
-  const missing = Object.entries({ API_URL, CREATOR_CHANNEL_ID, CHANNEL_API_TOKEN })
+  const { API_URL, CREATOR_CHANNEL_ID, BLOOM_SPACE_TOKEN } = env;
+  const missing = Object.entries({ API_URL, CREATOR_CHANNEL_ID, BLOOM_SPACE_TOKEN })
     .filter(([, value]) => !value)
     .map(([key]) => key);
   if (missing.length > 0) {
@@ -57,7 +57,7 @@ function settings() {
   return {
     url: API_URL!.endsWith('/') ? API_URL! : `${API_URL}/`,
     channelId: CREATOR_CHANNEL_ID!,
-    token: CHANNEL_API_TOKEN!,
+    token: BLOOM_SPACE_TOKEN!,
   };
 }
 
