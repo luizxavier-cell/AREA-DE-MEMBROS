@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { mockAuth } from '../lib/mock-data';
 import { Screen } from './screen';
 
-// The landing page, the sign-in screens (Google's return and the username a
+// The landing page, the sign-in and sign-up screens (Google's return and the username a
 // Google sign-up creates included) and the 404 page, rendered by the real app.
 const meta = {
   title: 'Telas/Acesso',
@@ -134,6 +134,116 @@ export const EntrarGoogleFalhou: Story = {
       'Não foi possível entrar com o Google. Tente de novo.',
     );
   },
+};
+
+/** A visitor without an account goes on to make one. */
+export const EntrarCrieSuaConta: Story = {
+  name: 'Entrar — crie sua conta',
+  args: { url: '/entrar' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('link', { name: 'Crie sua conta' }));
+    await expect(await canvas.findByRole('heading', { name: 'Crie sua conta' })).toBeVisible();
+  },
+};
+
+type SignUpCanvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
+type SignUpUser = Parameters<NonNullable<Story['play']>>[0]['userEvent'];
+
+/** Fills the sign-up form and sends it. */
+async function signUpWith(
+  canvas: SignUpCanvas,
+  user: SignUpUser,
+  fields: { email: string; username: string; password: string; confirmation?: string },
+) {
+  await user.type(await canvas.findByLabelText('E-mail'), fields.email);
+  await user.type(canvas.getByLabelText('Nome de usuário'), fields.username);
+  await user.type(canvas.getByLabelText('Senha'), fields.password);
+  await user.type(canvas.getByLabelText('Confirmar senha'), fields.confirmation ?? fields.password);
+  await user.click(canvas.getByRole('button', { name: 'Criar conta' }));
+}
+
+export const CriarConta: Story = {
+  name: 'Criar conta',
+  args: { url: '/criar-conta' },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('heading', { name: 'Crie sua conta' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Continuar com Google' })).toHaveAttribute(
+      'href',
+      '/entrar-com-google',
+    );
+    await expect(canvas.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/entrar');
+  },
+};
+
+/** Submitting empty fields shows each one's message and focuses the first. */
+export const CriarContaValidacao: Story = {
+  name: 'Criar conta — validação',
+  args: { url: '/criar-conta' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Criar conta' }));
+    await expect(await canvas.findByText('Informe um e-mail válido.')).toBeVisible();
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Use de 3 a 30 caracteres.');
+    await expect(canvas.getByText('Use pelo menos 8 caracteres.')).toBeVisible();
+    await expect(canvas.getByLabelText('E-mail')).toHaveFocus();
+  },
+};
+
+export const CriarContaSenhasDiferentes: Story = {
+  name: 'Criar conta — senhas diferentes',
+  args: { url: '/criar-conta' },
+  play: async ({ canvas, userEvent }) => {
+    await signUpWith(canvas, userEvent, {
+      email: 'ana.lima@email.com',
+      username: 'ana.lima',
+      password: NEW_PASSWORD,
+      confirmation: 'outra-senha-123',
+    });
+    await expect(await canvas.findByText('As senhas não conferem.')).toBeVisible();
+    await expect(canvas.getByLabelText('Confirmar senha')).toHaveFocus();
+  },
+};
+
+/** The API says another account of the channel has the e-mail. */
+export const CriarContaEmailEmUso: Story = {
+  name: 'Criar conta — e-mail em uso',
+  args: { url: '/criar-conta' },
+  play: async ({ canvas, userEvent }) => {
+    await signUpWith(canvas, userEvent, {
+      email: mockAuth.takenEmail,
+      username: 'ana.lima',
+      password: NEW_PASSWORD,
+    });
+    await expect(
+      await canvas.findByText(
+        'Já existe uma conta com esse e-mail. Entre com ela ou recupere a senha.',
+        {},
+        WAIT,
+      ),
+    ).toBeVisible();
+    await expect(canvas.getByLabelText('E-mail')).toHaveFocus();
+  },
+};
+
+/** Opened: the new member goes straight to the members area, no confirmation step. */
+export const CriarContaComSucesso: Story = {
+  name: 'Criar conta — sucesso',
+  args: { url: '/criar-conta' },
+  play: async ({ canvas, userEvent }) => {
+    await signUpWith(canvas, userEvent, {
+      email: 'ana.lima@email.com',
+      username: 'ana.lima',
+      password: NEW_PASSWORD,
+    });
+    await expect(
+      await canvas.findByRole('button', { name: /menu da conta/i }, WAIT),
+    ).toBeInTheDocument();
+  },
+};
+
+export const CriarContaCelular: Story = {
+  name: 'Criar conta — celular',
+  args: { url: '/criar-conta' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
 };
 
 /** The first stop after a Google sign-up: the member creates their username. */

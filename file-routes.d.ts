@@ -96,6 +96,12 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/criar-conta";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/criar-conta"), Extract<"default", keyof typeof import("./src/routes/criar-conta")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/entrar-com-google/";
       page: false;
       $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/entrar-com-google/index"), Extract<"GET", keyof typeof import("./src/routes/entrar-com-google/index")>>>;
@@ -218,6 +224,14 @@ declare module "virtual:file-routes" {
           children?: undefined;
         }
       ];
+    },
+    {
+      path: "/criar-conta";
+      id: "/criar-conta";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/criar-conta"), Extract<"default", keyof typeof import("./src/routes/criar-conta")>>>;
+      $$route?: undefined;
+      children?: undefined;
     },
     {
       path: "/nome-de-usuario";

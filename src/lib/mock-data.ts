@@ -66,6 +66,8 @@ export const mockAuth = {
   resetCode: '123456',
   /** A username another member already has. */
   takenUsername: 'ana.souza',
+  /** An e-mail another account of the channel already has. */
+  takenEmail: 'ana.souza@email.com',
 };
 
 export const courses: Course[] = [

@@ -2,8 +2,8 @@
 // para ler e gravar dados.
 //
 // Cursos (as trilhas do CreatorChannel), aulas (os vídeos de cada trilha), o
-// progresso, a foto de perfil do criador, o login (e-mail e senha, ou Google
-// pelas rotas em src/routes/entrar-com-google), o nome de usuário, os avisos
+// progresso, a foto de perfil do criador, o cadastro, o login (e-mail e senha,
+// ou Google pelas rotas em src/routes/entrar-com-google), o nome de usuário, os avisos
 // do criador e as notificações vêm do backend por um BFF: cada função abaixo marcada
 // 'use server' roda no servidor deste app (src/server/backend.ts), que chama
 // a API como o domain user logado. O navegador nunca fala com a API.
@@ -166,6 +166,16 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function signIn(email: string, password: string): Promise<boolean> {
   'use server';
   return backend.signIn(email, password);
+}
+
+/**
+ * Opens an account on the channel and signs the new member in. Null when it
+ * opened; otherwise what kept it from opening, by field (see SignUpErrors in
+ * src/server/backend.ts).
+ */
+export async function signUp(email: string, username: string, password: string) {
+  'use server';
+  return backend.signUp(email, username, password);
 }
 
 /** Whether a username is free on the channel. False for one the rules refuse. */

@@ -27,7 +27,7 @@ import type {
   Progress,
 } from '../lib/types';
 import { usernameProblem } from '../lib/username';
-import type { GoogleSignIn, UsernameResult } from './backend';
+import type { GoogleSignIn, SignUpErrors, UsernameResult } from './backend';
 
 let progress = data.initialProgress();
 let courses: Course[] = structuredClone(data.courses);
@@ -135,6 +135,23 @@ export async function recordVisit(courseId: string, lessonId: string) {
 export async function signIn(_email: string, password: string): Promise<boolean> {
   await wait(600);
   return password !== data.mockAuth.wrongPassword;
+}
+
+/**
+ * Every account opens but one with `mockAuth.takenEmail` or
+ * `mockAuth.takenUsername`, which another member already has.
+ */
+export async function signUp(
+  email: string,
+  username: string,
+  _password: string,
+): Promise<SignUpErrors | null> {
+  await wait(600);
+  if (usernameProblem(username)) return { username: 'invalido' };
+  const found: SignUpErrors = {};
+  if (email === data.mockAuth.takenEmail) found.email = 'em-uso';
+  if (username === data.mockAuth.takenUsername) found.username = 'em-uso';
+  return Object.keys(found).length > 0 ? found : null;
 }
 
 /** Nothing to end: the example data needs no session. */

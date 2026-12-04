@@ -262,6 +262,65 @@ export async function signIn(email: string, password: string): Promise<boolean> 
   }
 }
 
+/**
+ * What kept an account from being opened, by field: `em-uso` when another
+ * account of the channel has the e-mail or the username, `invalido` (or
+ * `invalida`) when the API's rules refuse it. `form` is about no one field:
+ * too many tries from this address or e-mail (`limite`), or anything else
+ * the API refused (`recusado`).
+ */
+export type SignUpErrors = {
+  email?: 'em-uso' | 'invalido';
+  username?: 'em-uso' | 'invalido';
+  password?: 'invalida';
+  form?: 'limite' | 'recusado';
+};
+
+/** The API's messages by field, on a 400. */
+type FieldErrors = Partial<Record<string, string[]>>;
+
+const taken = (messages?: string[]) => messages?.some((message) => message.includes('taken'));
+
+/**
+ * Opens an account on this channel with an e-mail, a username and a
+ * password, and signs the new member in. Null when it is open; otherwise
+ * what kept it from opening.
+ */
+export async function signUp(
+  email: string,
+  username: string,
+  password: string,
+): Promise<SignUpErrors | null> {
+  if (usernameProblem(username)) return { username: 'invalido' };
+  try {
+    const answer = await api<SignedIn>('/domain_users/sign_ups', {
+      method: 'POST',
+      auth: false,
+      body: {
+        domain_user: {
+          creator_channel_id: creatorChannelId(),
+          email,
+          username,
+          password,
+          password_confirmation: password,
+        },
+      },
+    });
+    await storeTokens(answer.tokens, answer.domain_user);
+    return null;
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    if (error.status === 429) return { form: 'limite' };
+    if (error.status !== 400 && error.status !== 422) throw error;
+    const fields = (error.body as { errors?: FieldErrors } | null)?.errors ?? {};
+    const found: SignUpErrors = {};
+    if (fields.email) found.email = taken(fields.email) ? 'em-uso' : 'invalido';
+    if (fields.username) found.username = taken(fields.username) ? 'em-uso' : 'invalido';
+    if (fields.password || fields.password_confirmation) found.password = 'invalida';
+    return Object.keys(found).length > 0 ? found : { form: 'recusado' };
+  }
+}
+
 /** Revokes the member's tokens at the API and drops the session cookie. */
 export async function signOut() {
   await endSession();

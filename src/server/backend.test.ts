@@ -94,6 +94,93 @@ describe('signIn', () => {
   });
 });
 
+describe('signUp', () => {
+  const signUp = async (username = 'ana.souza') => {
+    const backend = await import('./backend');
+    return run(
+      new Request('http://localhost/_server', { headers: { 'x-forwarded-for': '203.0.113.9' } }),
+      () => backend.signUp('ana@email.com', username, 'segredo123'),
+    );
+  };
+
+  it('opens an account on the channel and signs the new member in', async () => {
+    answer = () => json({ domain_user: { id: 'u1', username: 'ana.souza' }, tokens }, 201);
+    const { result, response } = await signUp();
+
+    expect(result).toBeNull();
+    const [call] = calls;
+    expect(call.url.href).toBe('http://api.test/domain_users/sign_ups');
+    expect(call.init.method).toBe('POST');
+    expect(JSON.parse(String(call.init.body))).toEqual({
+      domain_user: {
+        creator_channel_id: CHANNEL,
+        email: 'ana@email.com',
+        username: 'ana.souza',
+        password: 'segredo123',
+        password_confirmation: 'segredo123',
+      },
+    });
+    expect(header(call, 'x-edge-secret')).toBe(TOKEN);
+    expect(header(call, 'x-visitor-ip')).toBe('203.0.113.9');
+    expect(header(call, 'authorization')).toBeNull();
+
+    // In, with their own username: nothing left to make.
+    const session = response.headers.getSetCookie()[0].split(';')[0];
+    expect(session).toMatch(/^session=/);
+    const lucky = await import('./lucky');
+    const next = await run(new Request('http://localhost/', { headers: { cookie: session } }), () =>
+      lucky.needsUsername(),
+    );
+    expect(next.result).toBe(false);
+  });
+
+  it('says which fields another account of the channel has, opening nothing', async () => {
+    answer = () =>
+      json(
+        {
+          message: 'Invalid params',
+          param: 'email',
+          errors: { email: ['is already taken'], username: ['is already taken'] },
+        },
+        400,
+      );
+    const { result, response } = await signUp();
+
+    expect(result).toEqual({ email: 'em-uso', username: 'em-uso' });
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("tells a field the API's rules refuse from one that is taken", async () => {
+    answer = () =>
+      json(
+        {
+          message: 'Invalid params',
+          param: 'username',
+          errors: { username: ['invalid username'], password: ['is too short'] },
+        },
+        400,
+      );
+    expect((await signUp()).result).toEqual({ username: 'invalido', password: 'invalida' });
+  });
+
+  it('asks to wait when there were too many tries', async () => {
+    answer = () => json({ message: 'Too Many Requests', details: 'Try again later.' }, 429);
+    expect((await signUp()).result).toEqual({ form: 'limite' });
+  });
+
+  it('is refused as a whole when no field explains it', async () => {
+    answer = () =>
+      json({ message: 'Invalid params', errors: { creator_channel_id: ['not found'] } }, 400);
+    expect((await signUp()).result).toEqual({ form: 'recusado' });
+  });
+
+  it('does not send a username the rules refuse', async () => {
+    const { result } = await signUp('Ana Souza');
+    expect(result).toEqual({ username: 'invalido' });
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('courses', () => {
   it("reads every page of the channel's trails and of their videos, as the member", async () => {
     const cookie = await signedInCookie();

@@ -16,11 +16,21 @@ import { platform } from './lib/config';
 import { GOOGLE_RETURN_PATH, GOOGLE_SIGN_IN_PATH } from './server/google';
 import { ensureFreshTokens, needsUsername } from './server/lucky';
 
+/** Where a visitor opens an account. A member already has one. */
+const SIGN_UP_PAGE = '/criar-conta';
+
 /**
  * Pages a signed-out visitor may open. `/` is the landing page; the Google
  * routes start a sign-in and take it back.
  */
-const PUBLIC_PAGES = ['/', '/entrar', '/recuperar-senha', GOOGLE_SIGN_IN_PATH, GOOGLE_RETURN_PATH];
+const PUBLIC_PAGES = [
+  '/',
+  '/entrar',
+  SIGN_UP_PAGE,
+  '/recuperar-senha',
+  GOOGLE_SIGN_IN_PATH,
+  GOOGLE_RETURN_PATH,
+];
 
 /** Where a member lands: the landing page sells what they already have. */
 const MEMBERS_HOME = '/inicio';
@@ -41,7 +51,7 @@ const redirect = (location: string) => new Response(null, { status: 302, headers
  * - signed out, a page outside PUBLIC_PAGES redirects to `/entrar`;
  * - signed in with the placeholder username of a Google sign-up, a page
  *   outside PUBLIC_PAGES redirects to USERNAME_PAGE, and `/` too;
- * - signed in otherwise, `/` and USERNAME_PAGE go to their home.
+ * - signed in otherwise, `/`, SIGN_UP_PAGE and USERNAME_PAGE go to their home.
  *
  * Server function calls pass through with whatever session they have; the
  * API's own 401 sends the member to `/entrar` from there (src/server/lucky.ts).
@@ -68,7 +78,7 @@ const session: StartMiddleware = async (event, next) => {
       ? next()
       : redirect(USERNAME_PAGE);
   }
-  if (pathname === '/' || pathname === USERNAME_PAGE) return redirect(MEMBERS_HOME);
+  if (['/', SIGN_UP_PAGE, USERNAME_PAGE].includes(pathname)) return redirect(MEMBERS_HOME);
   return next();
 };
 
