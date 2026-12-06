@@ -24,6 +24,7 @@ const trail = (overrides: Partial<ApiTrail> = {}): ApiTrail => ({
   title: 'Método Criador',
   description: 'Do zero ao primeiro produto. Em seis semanas.',
   banner_asset: null,
+  access_type: 'public',
   published_at: '2026-09-02T12:00:00Z',
   pricing: null,
   ...overrides,
@@ -63,6 +64,16 @@ describe('toCourse', () => {
 
   it('is locked when the API offers a price for it', () => {
     expect(toCourse(trail({ pricing: { full_price_cents: 9900 } }), []).access).toBe('bloqueado');
+  });
+
+  it('is locked when it is for subscribers and the member has no access', () => {
+    const forSubscribers = trail({ access_type: 'subscriber_only' });
+    expect(toCourse(forSubscribers, [video('v1')]).access).toBe('bloqueado');
+    expect(toCourse(forSubscribers, [video('v1')], true).access).toBe('liberado');
+  });
+
+  it('is locked when it is for subscribers, even before it has videos', () => {
+    expect(toCourse(trail({ access_type: 'subscriber_only' }), []).access).toBe('bloqueado');
   });
 
   it('is locked when none of its videos can be played', () => {

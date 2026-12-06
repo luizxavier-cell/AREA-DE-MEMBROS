@@ -245,6 +245,39 @@ describe('courses', () => {
     ]);
   });
 
+  it("locks the channel's trails for subscribers until the member has its access", async () => {
+    const cookie = await signedInCookie();
+    const listed = async (unlocked: boolean) => {
+      answer = (url) =>
+        url.pathname === `/feed/${CHANNEL}/trails`
+          ? json({
+              has_active_subscription: unlocked,
+              trails: [
+                {
+                  id: 't1',
+                  title: 'Trilha',
+                  description: null,
+                  banner_asset: null,
+                  access_type: 'subscriber_only',
+                  published_at: null,
+                  pricing: null,
+                },
+              ],
+              has_more: false,
+              next_cursor: null,
+            })
+          : json({ has_active_subscription: unlocked, videos: [], has_more: false });
+      const backend = await import('./backend');
+      const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+        backend.listCourses(),
+      );
+      return result?.[0].access;
+    };
+
+    expect(await listed(false)).toBe('bloqueado');
+    expect(await listed(true)).toBe('liberado');
+  });
+
   it('sends a member the API no longer knows to the sign-in page', async () => {
     const cookie = await signedInCookie();
     answer = () => json({ message: 'Not authenticated.' }, 401);
@@ -359,6 +392,113 @@ describe('readHub', () => {
 
     expect((await read()).result).toEqual({ mentor: null, courses: [] });
     vi.restoreAllMocks();
+  });
+});
+
+describe('lifetime access', () => {
+  it("prices a year of the channel's access, from its public page", async () => {
+    answer = () =>
+      json({
+        id: CHANNEL,
+        public_name: 'Luiz',
+        bio: null,
+        profile_asset: { color: '#F44336', initial: 'L' },
+        banner_asset: null,
+        brl_cents_subscription_price: 1990,
+        basis_point_discount: 1000,
+        min_subscription_months: 12,
+      });
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/'), () => backend.readOffer());
+
+    expect(result).toEqual({
+      priceCents: 23_880,
+      creator: { name: 'Luiz', bio: '' },
+      bannerUrl: undefined,
+    });
+    expect(header(calls[0], 'authorization')).toBeNull();
+  });
+
+  it("orders a year of the channel's access by Pix, as the member", async () => {
+    const cookie = await signedInCookie();
+    calls = [];
+    answer = () =>
+      json({
+        order_id: 'o1',
+        order_code: 'OR-0123456789abcdef',
+        qr_code: '000201…',
+        qr_code_base64: 'iVBORw0',
+        status_detail: 'pending',
+        total_cents: 23_880,
+      });
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.startPixPayment(),
+    );
+
+    expect(result).toEqual({
+      code: 'OR-0123456789abcdef',
+      copyPaste: '000201…',
+      qrImage: 'data:image/png;base64,iVBORw0',
+      totalCents: 23_880,
+    });
+    const [call] = calls;
+    expect(call.url.href).toBe('http://api.test/pix_orders');
+    expect(call.init.method).toBe('POST');
+    expect(JSON.parse(String(call.init.body))).toEqual({
+      process_pix_orders: {
+        type: 'Subscription',
+        seller_channel_id: CHANNEL,
+        subscription_months: 12,
+      },
+    });
+    expect(header(call, 'authorization')).toBe('Bearer access-1');
+  });
+
+  it('is null when the API makes no Pix, so the member can try again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cookie = await signedInCookie();
+    answer = () => json({ message: 'the payment provider did not create the charge' }, 502);
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.startPixPayment(),
+    );
+
+    expect(result).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it('reads where a Pix stands', async () => {
+    const cookie = await signedInCookie();
+    const backend = await import('./backend');
+    const read = async (code: string) =>
+      (
+        await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+          backend.readPixPayment(code),
+        )
+      ).result;
+    const code = 'OR-0123456789abcdef';
+
+    calls = [];
+    answer = () => json({ order_code: code, status: 'approved' });
+    expect(await read(code)).toBe('pago');
+    expect(calls[0].url.href).toBe(`http://api.test/pix_orders/${code}`);
+
+    answer = () => json({ order_code: code, status: 'pending' });
+    expect(await read(code)).toBe('pendente');
+
+    answer = () => json({ message: 'not found' }, 404);
+    expect(await read(code)).toBe('expirado');
+
+    answer = () => json({ message: 'boom' }, 500);
+    expect(await read(code)).toBeNull();
+
+    calls = [];
+    expect(await read('../domain_users/me')).toBe('expirado');
+    expect(calls).toEqual([]);
   });
 });
 

@@ -8,6 +8,9 @@ const channel = (profile_asset: ApiChannel['profile_asset']): ApiChannel => ({
   bio: '  Gestor de tráfego.  ',
   profile_asset,
   banner_asset: null,
+  brl_cents_subscription_price: 1990,
+  basis_point_discount: 1000,
+  min_subscription_months: 12,
 });
 
 describe('profilePhotoUrl', () => {

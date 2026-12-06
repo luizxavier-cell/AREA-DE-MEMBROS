@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from 'storybook-solidjs-vite';
 import { createSignal } from 'solid-js';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { BookOpen, ChevronsUpDown, LogOut, UserRound } from 'lucide';
 
 import { Button } from './button';
+import { Dialog } from './dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +26,7 @@ const meta = {
     DropdownMenuLabel,
     DropdownMenuSeparator,
     Sheet,
+    Dialog,
   },
   parameters: { layout: 'padded' },
 } satisfies Meta<typeof DropdownMenu>;
@@ -92,5 +94,45 @@ export const SidePanel: Story = {
         </Sheet>
       </>
     );
+  },
+};
+
+/**
+ * A modal dialog, centred at every width. It takes the focus and gives it
+ * back to the button that opened it; Escape, the overlay and "Fechar" close it.
+ */
+export const DialogStory: Story = {
+  name: 'Dialog',
+  render: () => {
+    const [open, setOpen] = createSignal(false);
+    return (
+      <>
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          Abrir diálogo
+        </Button>
+        <Dialog open={open()} onOpenChange={setOpen} title="Aviso do criador">
+          <div class="space-y-2 p-6 pr-14">
+            <h2 class="text-lg font-semibold">Aviso do criador</h2>
+            <p class="text-sm text-muted-foreground">
+              A live desta semana muda para quinta-feira, às 20h.
+            </p>
+          </div>
+        </Dialog>
+      </>
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const opener = canvas.getByRole('button', { name: 'Abrir diálogo' });
+    await userEvent.click(opener);
+    const dialog = await canvas.findByRole('dialog', { name: 'Aviso do criador' });
+    // It fades in as it opens.
+    await waitFor(() => expect(dialog).toBeVisible());
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(opener).toHaveFocus();
+
+    await userEvent.click(opener);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Fechar' }));
+    await expect(canvas.queryByRole('dialog')).toBeNull();
   },
 };

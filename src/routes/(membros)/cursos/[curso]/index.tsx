@@ -2,7 +2,7 @@ import { Title } from '@solidjs/meta';
 import type { RouteProps } from '@solidjs/router';
 import { defineFileRoute } from '@solidjs/router/fs';
 import { For, Match, Show, Switch, createMemo } from 'solid-js';
-import { ArrowLeft, BellRing, Check, Layers, Play, RotateCcw, ShoppingBag } from 'lucide';
+import { ArrowLeft, BellRing, Check, Layers, LockOpen, Play, RotateCcw } from 'lucide';
 
 import {
   Billboard,
@@ -11,10 +11,11 @@ import {
   billboardButton,
 } from '../../../../components/billboard';
 import { CourseOutline } from '../../../../components/course-outline';
+import { OfferNote, UnlockButton } from '../../../../components/unlock';
 import { buttonVariants } from '../../../../components/ui/button';
 import { Icon } from '../../../../components/ui/icon';
 import { Empty } from '../../../../components/ui/misc';
-import { getCourse, getProgress } from '../../../../lib/api';
+import { getCourse, getOffer, getProgress } from '../../../../lib/api';
 import { platform } from '../../../../lib/config';
 import { courseStats } from '../../../../lib/progress';
 import type { Course, Progress as ProgressData } from '../../../../lib/types';
@@ -25,6 +26,7 @@ export const route = defineFileRoute('/cursos/:curso', {
   preload: ({ params }) => {
     void getCourse(params.curso);
     void getProgress();
+    void getOffer();
   },
 });
 
@@ -43,6 +45,11 @@ function CourseView(props: { course: Course; progress: ProgressData }) {
   const stats = createMemo(() => courseStats(props.course, props.progress));
   const lessonCount = () =>
     props.course.modules.reduce((n, module) => n + module.lessons.length, 0);
+  // Where a locked course leads once paid: its first lesson.
+  const firstLesson = () => {
+    const resume = stats().resume;
+    return resume ? String(paths.cursos(props.course.id).aulas(resume.lesson.id)) : undefined;
+  };
 
   return (
     <>
@@ -64,11 +71,11 @@ function CourseView(props: { course: Course; progress: ProgressData }) {
         <Switch>
           <Match when={props.course.access === 'bloqueado'}>
             <div class="space-y-3">
-              <a href={props.course.offerUrl ?? '#'} class={billboardButton.primary}>
-                <Icon icon={ShoppingBag} />
-                Quero ter acesso
-              </a>
-              <p class="text-sm text-muted-foreground">Este curso não faz parte do seu plano.</p>
+              <UnlockButton class={billboardButton.primary} next={firstLesson()}>
+                <Icon icon={LockOpen} />
+                Desbloquear acesso
+              </UnlockButton>
+              <OfferNote />
             </div>
           </Match>
           <Match when={props.course.access === 'em-breve'}>

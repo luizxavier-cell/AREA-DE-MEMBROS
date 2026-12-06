@@ -58,7 +58,7 @@ export const FaqAccordion: Story = {
       <AccordionItem name="faq" open>
         <AccordionTrigger>Por quanto tempo terei acesso aos cursos?</AccordionTrigger>
         <AccordionContent class="text-muted-foreground">
-          Enquanto o seu plano estiver ativo.
+          Para sempre: o acesso é vitalício.
         </AccordionContent>
       </AccordionItem>
       <AccordionItem name="faq">

@@ -1,6 +1,7 @@
 // What the API's CreatorChannel looks like, and what the members area reads
 // from it. Pure — no I/O — like src/lib/trails.ts. Only the fields used here
 // are typed; the API sends more.
+import type { ApiChannelPricing } from './checkout';
 import type { HubMentor } from './types';
 
 /**
@@ -11,7 +12,7 @@ import type { HubMentor } from './types';
 export type ApiProfileAsset =
   { id: string; play_url: string | null } | { color: string; initial: string };
 
-export type ApiChannel = {
+export type ApiChannel = ApiChannelPricing & {
   id: string;
   public_name: string;
   bio: string | null;

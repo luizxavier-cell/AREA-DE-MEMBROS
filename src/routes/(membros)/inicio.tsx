@@ -1,14 +1,15 @@
 import { Title } from '@solidjs/meta';
 import type { RouteDefinition } from '@solidjs/router';
 import { For, Show, createMemo } from 'solid-js';
-import { Info, Layers, Play, RotateCcw, ShoppingBag } from 'lucide';
+import { Info, Layers, LockOpen, Play, RotateCcw } from 'lucide';
 
 import { Billboard, BillboardProgress, Eyebrow, billboardButton } from '../../components/billboard';
 import { CourseCard } from '../../components/course-card';
 import { Rail } from '../../components/rail';
+import { OfferNote, UnlockButton } from '../../components/unlock';
 import { Icon } from '../../components/ui/icon';
 import { Empty } from '../../components/ui/misc';
-import { getCourses, getMember, getProgress } from '../../lib/api';
+import { getCourses, getMember, getOffer, getProgress } from '../../lib/api';
 import { platform } from '../../lib/config';
 import { courseStats, type CourseStats, type CourseStatus } from '../../lib/progress';
 import type { Course } from '../../lib/types';
@@ -20,6 +21,7 @@ export const route = {
     void getMember();
     void getCourses();
     void getProgress();
+    void getOffer();
   },
 } satisfies RouteDefinition;
 
@@ -47,14 +49,13 @@ export default function Home() {
   const storefront = createMemo(() => courses().filter((course) => course.access !== 'liberado'));
 
   // The billboard: the course studied last, else one in progress, else the
-  // first not started, else the first of the plan. With nothing in the plan
-  // yet, a course the member can buy, else one outside the plan, else one on
-  // its way.
+  // first not started, else the first released. With nothing released yet,
+  // the first locked course, which it offers the access to, else one on its
+  // way.
   const featured = createMemo((): Entry | undefined => {
     const list = enrolled();
     if (list.length === 0) {
-      const outside = storefront().filter((course) => course.access === 'bloqueado');
-      const offer = outside.find((course) => course.offerUrl) ?? outside[0] ?? storefront()[0];
+      const offer = storefront().find((course) => course.access === 'bloqueado') ?? storefront()[0];
       return offer && { course: offer, stats: courseStats(offer, progress()) };
     }
     return (
@@ -191,7 +192,19 @@ function HomeBillboard(props: { entry: Entry; username: string }) {
         </p>
       </div>
       <p class="text-base text-pretty text-foreground/85 md:text-lg">{course().subtitle}</p>
-      <Show when={inPlan()} fallback={<OfferActions course={course()} />}>
+      <Show
+        when={inPlan()}
+        fallback={
+          <OfferActions
+            course={course()}
+            next={
+              stats().resume
+                ? String(paths.cursos(course().id).aulas(stats().resume!.lesson.id))
+                : undefined
+            }
+          />
+        }
+      >
         <div class="flex flex-wrap gap-3">
           <Show when={stats().resume}>
             {(resume) => (
@@ -239,42 +252,40 @@ function HomeBillboard(props: { entry: Entry; username: string }) {
   );
 }
 
-/** The way into a course outside the plan: its offer when it has one, and its page. */
-function OfferActions(props: { course: Course }) {
+/**
+ * The way into a course the member has no access to: a locked one opens
+ * the checkout of the lifetime access, one on its way only its page.
+ */
+function OfferActions(props: { course: Course; next?: string }) {
   const page = () => String(paths.cursos(props.course.id));
 
   return (
-    <>
+    <Show
+      when={props.course.access === 'bloqueado'}
+      fallback={
+        <>
+          <a href={page()} class={billboardButton.primary}>
+            <Icon icon={Info} />
+            Conhecer o curso
+          </a>
+          <p class="text-sm text-muted-foreground">
+            Lançamento em {formatDate(props.course.launchAt ?? props.course.updatedAt)}.
+          </p>
+        </>
+      }
+    >
       <div class="flex flex-wrap gap-3">
-        <Show
-          when={props.course.access === 'bloqueado' && props.course.offerUrl}
-          fallback={
-            <a href={page()} class={billboardButton.primary}>
-              <Icon icon={Info} />
-              Conhecer o curso
-            </a>
-          }
-        >
-          {(offer) => (
-            <>
-              <a href={offer()} class={billboardButton.primary}>
-                <Icon icon={ShoppingBag} />
-                Quero ter acesso
-              </a>
-              <a href={page()} class={billboardButton.secondary}>
-                <Icon icon={Info} />
-                Mais informações
-              </a>
-            </>
-          )}
-        </Show>
+        <UnlockButton class={billboardButton.primary} next={props.next ?? page()}>
+          <Icon icon={LockOpen} />
+          Desbloquear acesso
+        </UnlockButton>
+        <a href={page()} class={billboardButton.secondary}>
+          <Icon icon={Info} />
+          Mais informações
+        </a>
       </div>
-      <p class="text-sm text-muted-foreground">
-        {props.course.access === 'em-breve'
-          ? `Lançamento em ${formatDate(props.course.launchAt ?? props.course.updatedAt)}.`
-          : 'Este curso não faz parte do seu plano.'}
-      </p>
-    </>
+      <OfferNote />
+    </Show>
   );
 }
 

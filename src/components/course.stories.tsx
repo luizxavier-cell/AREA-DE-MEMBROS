@@ -52,7 +52,10 @@ export const Completed: Story = {
   args: { course: course('bio-que-converte'), stats: statsFor('bio-que-converte') },
 };
 
-/** Not in the member's plan: shown in "Disponíveis para você". */
+/**
+ * Locked until the member has the lifetime access: shown in "Disponíveis
+ * para você", with what it holds under the title and a lock on the art.
+ */
 export const Locked: Story = {
   args: { course: course('masterclass-negocio-digital') },
 };

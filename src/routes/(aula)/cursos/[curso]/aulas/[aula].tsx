@@ -30,6 +30,7 @@ import {
 import { CourseOutline, lessonKindLabel } from '../../../../../components/course-outline';
 import { LessonNotes } from '../../../../../components/lesson-notes';
 import { ThemeToggle } from '../../../../../components/theme-toggle';
+import { UnlockButton } from '../../../../../components/unlock';
 import { Button, buttonVariants } from '../../../../../components/ui/button';
 import { Icon } from '../../../../../components/ui/icon';
 import { Empty, Progress, Separator } from '../../../../../components/ui/misc';
@@ -195,10 +196,19 @@ function Lesson(props: { course: Course; lessonId: string; progress: ProgressDat
       <Match when={!ref()}>
         <PlayerMessage title="Aula não encontrada" courseId={props.course.id} />
       </Match>
+      <Match when={props.course.access === 'bloqueado'}>
+        <PlayerMessage
+          title="Aula bloqueada"
+          description="Desbloqueie o acesso vitalício para assistir a esta e a todas as outras aulas."
+          courseId={props.course.id}
+          locked
+          unlock={String(paths.cursos(props.course.id).aulas(props.lessonId))}
+        />
+      </Match>
       <Match when={props.course.access !== 'liberado'}>
         <PlayerMessage
-          title="Conteúdo bloqueado"
-          description="Este curso não faz parte do seu plano. Veja as opções de acesso na página do curso."
+          title="Esta aula ainda não foi liberada"
+          description="O curso ainda não foi lançado. Veja a data na página do curso."
           courseId={props.course.id}
           locked
         />
@@ -390,6 +400,8 @@ function PlayerMessage(props: {
   description?: string;
   courseId?: string;
   locked?: boolean;
+  /** Offers the lifetime access, which once paid opens this address. */
+  unlock?: string;
 }) {
   return (
     <div class="flex flex-1 p-4 lg:p-6">
@@ -400,6 +412,9 @@ function PlayerMessage(props: {
         title={props.title}
         description={props.description ?? 'Confira o endereço ou volte para a lista de aulas.'}
       >
+        <Show when={props.unlock}>
+          {(next) => <UnlockButton class={buttonVariants({ size: 'sm' })} next={next()} />}
+        </Show>
         <a
           href={String(props.courseId ? paths.cursos(props.courseId) : paths.cursos())}
           class={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}

@@ -4,7 +4,8 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Layers, Search, SearchX } from 'lucide';
 
 import { CourseCard } from '../../../components/course-card';
-import { Button } from '../../../components/ui/button';
+import { UnlockButton } from '../../../components/unlock';
+import { Button, buttonVariants } from '../../../components/ui/button';
 import { Icon } from '../../../components/ui/icon';
 import { Empty } from '../../../components/ui/misc';
 import { getCourses, getProgress } from '../../../lib/api';
@@ -47,8 +48,8 @@ export default function CoursesPage() {
 
   const matches = (text: string) => fold(text).includes(fold(term().trim()));
 
-  // Nothing in the plan yet: no progress to filter by, and nothing a search could fix.
-  const noneInPlan = createMemo(() => courses().every((course) => course.access !== 'liberado'));
+  // Nothing released yet: no progress to filter by, and nothing a search could fix.
+  const noneReleased = createMemo(() => courses().every((course) => course.access !== 'liberado'));
 
   const visible = createMemo(() =>
     courses()
@@ -75,7 +76,7 @@ export default function CoursesPage() {
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <h1 class="text-3xl font-semibold tracking-tight">Meus cursos</h1>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Show when={!noneInPlan()}>
+            <Show when={!noneReleased()}>
               <div
                 role="group"
                 aria-label="Filtrar por situação"
@@ -115,21 +116,23 @@ export default function CoursesPage() {
           </div>
         </div>
 
-        <section aria-labelledby="do-plano">
-          <h2 id="do-plano" class="sr-only">
-            Cursos do seu plano
+        <section aria-labelledby="liberados">
+          <h2 id="liberados" class="sr-only">
+            Seus cursos
           </h2>
           <Show
             when={visible().length > 0}
             fallback={
               <Show
-                when={!noneInPlan()}
+                when={!noneReleased()}
                 fallback={
                   <Empty
                     icon={<Icon icon={Layers} />}
                     title="Nenhum curso liberado ainda"
-                    description="Quando um curso entrar no seu plano, ele aparece aqui."
-                  />
+                    description="Com o acesso vitalício, todos os cursos aparecem aqui."
+                  >
+                    <UnlockButton class={buttonVariants({ size: 'sm' })} />
+                  </Empty>
                 }
               >
                 <Empty

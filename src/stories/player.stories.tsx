@@ -34,8 +34,8 @@ export const ModuloNaoLiberado: Story = {
   args: { url: '/cursos/metodo-criador/aulas/precificacao' },
 };
 
-export const CursoForaDoPlano: Story = {
-  name: 'Curso fora do plano',
+export const CursoBloqueado: Story = {
+  name: 'Curso bloqueado',
   args: { url: '/cursos/masterclass-negocio-digital/aulas/funil' },
 };
 

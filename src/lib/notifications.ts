@@ -61,8 +61,10 @@ function sentence(kind: string, actor: string): string | null {
       return `${actor} respondeu ao seu comentário`;
     case 'comment_liked':
       return `${actor} curtiu seu comentário`;
+    // The access is sold as lifetime: the API's notice that it is about to
+    // end is no member's to read here.
     case 'subscription_expiring':
-      return 'Sua assinatura está perto de vencer';
+      return null;
     case 'raffle_won':
       return 'Você ganhou um sorteio!';
     default:
@@ -121,7 +123,7 @@ export const NOTIFICATION_GROUPS = [
   {
     id: 'conta',
     label: 'Sua conta',
-    description: 'Assinatura perto de vencer e sorteios que você ganhar.',
+    description: 'Sorteios que você ganhar.',
     kinds: ['subscription_expiring', 'raffle_won'],
   },
 ] as const;

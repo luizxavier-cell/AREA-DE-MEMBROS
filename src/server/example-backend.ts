@@ -12,6 +12,7 @@
 import { revalidate as revalidateQuery } from '@solidjs/router';
 import { isServer, respond } from '@solidjs/web';
 
+import examplePixQr from '../assets/demo-pix-qr.svg';
 import type {
   CodeResult,
   CodeSent,
@@ -23,6 +24,7 @@ import { platform } from '../lib/config';
 import * as data from '../lib/mock-data';
 import { lessonKey } from '../lib/progress';
 import type { CableTicket } from '../lib/cable';
+import { LIFETIME_MONTHS, termTotalCents } from '../lib/checkout';
 import { NOTIFICATION_GROUPS } from '../lib/notifications';
 import type {
   Course,
@@ -32,6 +34,9 @@ import type {
   Notice,
   NotificationSettings,
   Notifications,
+  Offer,
+  PixCharge,
+  PixStatus,
   Progress,
 } from '../lib/types';
 import { usernameProblem } from '../lib/username';
@@ -50,6 +55,13 @@ let muted: string[] = [];
 
 const clone = <T>(value: T): T => structuredClone(value);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * An answer that refreshes nothing. On the server (the demo) the server
+ * function call would refresh every query otherwise; in the browser
+ * (Storybook) these functions are called directly, so the plain value.
+ */
+const quiet = <T>(value: T): T => (isServer ? respond(value, { revalidate: '' }) : value);
 
 /** Refreshes a query in the browser (Storybook); on the server the server function call does it. */
 const revalidate = (key: string) => {
@@ -325,4 +337,79 @@ export async function saveNotificationSettings(next: string[]) {
 
 export async function lessonHref(_videoId: string): Promise<string | null> {
   return null;
+}
+
+/**
+ * The example's price: a year at R$ 19,90 a month, the shortest term the
+ * real channel sells, so no discount.
+ */
+const examplePriceCents = termTotalCents(
+  { brl_cents_subscription_price: 1990, basis_point_discount: 1000, min_subscription_months: 12 },
+  LIFETIME_MONTHS,
+);
+
+export async function readOffer(): Promise<Offer | null> {
+  return {
+    priceCents: examplePriceCents,
+    creator: { name: platform.creator.name, bio: data.mentorBio, photoUrl: photoUrl ?? undefined },
+  };
+}
+
+/** How the example Pix behaves, for a story to set (seedPix). */
+export type ExamplePix = {
+  /** The API makes no Pix. */
+  fails?: boolean;
+  /** The Pix never comes: the checkout stays on "Gerando o Pix…". */
+  stalls?: boolean;
+  /**
+   * What reading it answers. By default `pendente`; in the demo, `pago` ten
+   * seconds after it was made, so a visitor sees the whole way through.
+   */
+  status?: PixStatus;
+};
+
+let pix: ExamplePix = {};
+let pixMadeAt = 0;
+
+/** Sets how the example Pix behaves; no argument restores the default. */
+export function seedPix(next: ExamplePix = {}) {
+  pix = { ...next };
+}
+
+/** How long the demo's Pix takes to be paid. */
+const DEMO_PAID_AFTER_MS = 10_000;
+
+/**
+ * A Pix with a code that pays nothing: its QR code is a drawing that reads
+ * as no payment.
+ */
+export async function startPixPayment(): Promise<PixCharge | null> {
+  if (pix.stalls) return new Promise<never>(() => {});
+  await wait(800);
+  if (pix.fails) return quiet(null);
+  pixMadeAt = Date.now();
+  const hex = crypto.randomUUID().replaceAll('-', '').slice(0, 16);
+  return quiet({
+    code: `OR-${hex}`,
+    copyPaste: `00020126-PIX-DE-EXEMPLO-SEM-COBRANCA-${hex}-5303986-5802BR-6304${hex.slice(0, 4)}`,
+    qrImage: examplePixQr,
+    totalCents: examplePriceCents,
+  });
+}
+
+/**
+ * Paid, the example Pix unlocks every locked course, as the access does.
+ * Like the real one it refreshes nothing: the checkout does, as it closes.
+ */
+export async function readPixPayment(_code: string): Promise<PixStatus | null> {
+  await wait(300);
+  // Only a Pix this server made pays itself: one kept from before a restart waits.
+  const demoPaid = platform.demo && pixMadeAt > 0 && Date.now() - pixMadeAt > DEMO_PAID_AFTER_MS;
+  const status = pix.status ?? (demoPaid ? 'pago' : 'pendente');
+  if (status === 'pago') {
+    courses = courses.map((course) =>
+      course.access === 'bloqueado' ? { ...course, access: 'liberado' } : course,
+    );
+  }
+  return quiet(status);
 }

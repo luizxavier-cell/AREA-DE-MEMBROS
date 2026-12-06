@@ -32,8 +32,9 @@ export type CourseModule = {
 };
 
 /**
- * `liberado`: part of the member's plan. `bloqueado`: shown in the
- * storefront section with an offer link. `em-breve`: announced, not out yet.
+ * `liberado`: the member has access. `bloqueado`: shown in the storefront
+ * section, unlocked with the lifetime access (see Offer). `em-breve`:
+ * announced, not out yet.
  */
 export type CourseAccess = 'liberado' | 'bloqueado' | 'em-breve';
 
@@ -63,8 +64,6 @@ export type Course = {
   /** Optional cover image; replaces the generated cover when set. */
   coverUrl?: string;
   access: CourseAccess;
-  /** For `bloqueado`: where the member buys access. */
-  offerUrl?: string;
   /** For `em-breve`: launch date (ISO). */
   launchAt?: string;
   outcomes: string[];
@@ -99,6 +98,33 @@ export type Hub = {
   bannerUrl?: string;
   courses: HubCourse[];
 };
+
+/**
+ * What unlocks the locked courses: lifetime access to all of them, paid
+ * once by Pix (src/lib/checkout.ts).
+ */
+export type Offer = {
+  /** What the Pix charges, in cents. */
+  priceCents: number;
+  /** Who sells it: the channel's brand. */
+  creator: HubMentor;
+  /** The channel's banner. */
+  bannerUrl?: string;
+};
+
+/** A Pix made to pay the Offer: what the member copies or scans, and its order. */
+export type PixCharge = {
+  /** The order's code (`OR-…`), which its status is read by. */
+  code: string;
+  /** The Pix "copia e cola" code. */
+  copyPaste: string;
+  /** The QR code, as an image URL. */
+  qrImage: string;
+  totalCents: number;
+};
+
+/** Where a Pix stands: waiting for the bank, paid, or no longer payable. */
+export type PixStatus = 'pendente' | 'pago' | 'expirado';
 
 export type Progress = {
   /** Completed lessons as "courseId/lessonId". */

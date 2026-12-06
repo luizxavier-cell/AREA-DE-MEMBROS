@@ -22,6 +22,14 @@ import {
 } from '../lib/account';
 import { bannerUrl, profilePhotoUrl, toHubMentor, type ApiChannel } from '../lib/channel';
 import {
+  LIFETIME_MONTHS,
+  termTotalCents,
+  toPixCharge,
+  toPixStatus,
+  type ApiOrderStatus,
+  type ApiPixOrder,
+} from '../lib/checkout';
+import {
   toCourse,
   toHubCourse,
   toProgress,
@@ -44,6 +52,9 @@ import type {
   Notice,
   NotificationSettings,
   Notifications,
+  Offer,
+  PixCharge,
+  PixStatus,
   Progress,
 } from '../lib/types';
 import { usernameProblem } from '../lib/username';
@@ -63,7 +74,11 @@ import {
 } from './lucky';
 import { seal, signedCookie, unseal } from './session';
 
-type Catalog = { trail: ApiTrail; videos: ApiVideo[] }[];
+/**
+ * The channel's trails with their videos, and whether the member has the
+ * channel's access, which opens its `subscriber_only` trails.
+ */
+type Catalog = { trails: { trail: ApiTrail; videos: ApiVideo[] }[]; unlocked: boolean };
 
 declare module '@solidjs/web' {
   interface RequestEventLocals {
@@ -77,14 +92,19 @@ declare module '@solidjs/web' {
 /** The largest page the API serves. */
 const PAGE_LIMIT = 30;
 
-/** Every page of a cursor-paginated listing. */
-async function all<K extends string, T>(
+/**
+ * Every page of a cursor-paginated listing, and whether the member has the
+ * channel's access, which the trails feed and a trail's videos say on each
+ * page.
+ */
+async function listing<K extends string, T>(
   path: string,
   key: K,
   query: Record<string, string> = {},
   auth = true,
-): Promise<T[]> {
+): Promise<{ items: T[]; unlocked: boolean }> {
   const items: T[] = [];
+  let unlocked = false;
   let cursor: string | undefined;
   do {
     const page = await api<ApiPage<K, T>>(path, {
@@ -92,13 +112,24 @@ async function all<K extends string, T>(
       auth,
     });
     items.push(...page[key]);
+    unlocked = page.has_active_subscription ?? false;
     cursor = page.has_more && page.next_cursor ? page.next_cursor : undefined;
   } while (cursor);
-  return items;
+  return { items, unlocked };
+}
+
+/** Every page of a cursor-paginated listing. */
+async function all<K extends string, T>(
+  path: string,
+  key: K,
+  query: Record<string, string> = {},
+  auth = true,
+): Promise<T[]> {
+  return (await listing<K, T>(path, key, query, auth)).items;
 }
 
 const trailVideos = (trailId: string) =>
-  all<'videos', ApiVideo>(`/trails/${trailId}/videos`, 'videos');
+  listing<'videos', ApiVideo>(`/trails/${trailId}/videos`, 'videos');
 
 /**
  * The channel's trails, each with its videos, oldest trail first (the order
@@ -108,12 +139,13 @@ const trailVideos = (trailId: string) =>
 function catalog(): Promise<Catalog> {
   const locals = getRequestEvent()!.locals;
   locals.catalog ??= (async () => {
-    const trails = await all<'trails', ApiTrail>(`/feed/${creatorChannelId()}/trails`, 'trails', {
+    const feed = await listing<'trails', ApiTrail>(`/feed/${creatorChannelId()}/trails`, 'trails', {
       sort: 'oldest',
     });
-    return Promise.all(
-      trails.map(async (trail) => ({ trail, videos: await trailVideos(trail.id) })),
+    const trails = await Promise.all(
+      feed.items.map(async (trail) => ({ trail, videos: (await trailVideos(trail.id)).items })),
     );
+    return { trails, unlocked: feed.unlocked };
   })();
   return locals.catalog;
 }
@@ -123,16 +155,20 @@ const missing = (error: unknown) =>
   error instanceof ApiError && (error.status === 400 || error.status === 404);
 
 export async function listCourses(): Promise<Course[]> {
-  return (await catalog()).map(({ trail, videos }) => toCourse(trail, videos));
+  const { trails, unlocked } = await catalog();
+  return trails.map(({ trail, videos }) => toCourse(trail, videos, unlocked));
 }
 
 export async function findCourse(id: string): Promise<Course | null> {
-  const found = (await catalog()).find(({ trail }) => trail.id === id);
-  if (found) return toCourse(found.trail, found.videos);
+  const { trails, unlocked } = await catalog();
+  const found = trails.find(({ trail }) => trail.id === id);
+  if (found) return toCourse(found.trail, found.videos, unlocked);
   // Not in the feed (an unlisted trail) but maybe still open by its link.
+  // The trail's own page does not say whether the member has access; its
+  // videos do.
   try {
     const [trail, videos] = await Promise.all([api<ApiTrail>(`/trails/${id}`), trailVideos(id)]);
-    return toCourse(trail, videos);
+    return toCourse(trail, videos.items, videos.unlocked);
   } catch (error) {
     if (missing(error)) return null;
     throw error;
@@ -140,7 +176,7 @@ export async function findCourse(id: string): Promise<Course | null> {
 }
 
 export async function readProgress(): Promise<Progress> {
-  const [trails, history] = await Promise.all([catalog(), watchHistory()]);
+  const [{ trails }, history] = await Promise.all([catalog(), watchHistory()]);
   return toProgress(trails, history);
 }
 
@@ -204,6 +240,77 @@ export async function readHub(): Promise<Hub> {
   } catch (error) {
     console.error('hub: could not read the channel from the API', error);
     return { mentor: null, courses: [] };
+  }
+}
+
+/**
+ * The lifetime access that unlocks the locked courses: its price, as the
+ * API charges it for LIFETIME_MONTHS, and the channel's brand for the
+ * checkout's header. Null when the channel can't be read: the pages offer
+ * it without a price, and the Pix says what it charges.
+ */
+export async function readOffer(): Promise<Offer | null> {
+  try {
+    const channel = await channelPage();
+    return {
+      priceCents: termTotalCents(channel, LIFETIME_MONTHS),
+      creator: toHubMentor(channel),
+      bannerUrl: bannerUrl(channel),
+    };
+  } catch (error) {
+    console.error('offer: could not read the channel from the API', error);
+    return null;
+  }
+}
+
+/**
+ * Makes a Pix for the lifetime access, in the member's name: an order of
+ * LIFETIME_MONTHS of the channel's subscription, as the API calls it. Null
+ * when the API made none (Mercado Pago refused it, or the creator has no
+ * payment account): the checkout offers to try again. Touches no query on
+ * screen.
+ */
+export async function startPixPayment(): Promise<PixCharge | null> {
+  try {
+    const order = await api<ApiPixOrder>('/pix_orders', {
+      method: 'POST',
+      body: {
+        process_pix_orders: {
+          type: 'Subscription',
+          seller_channel_id: creatorChannelId(),
+          subscription_months: LIFETIME_MONTHS,
+        },
+      },
+    });
+    return respond(toPixCharge(order), { revalidate: '' });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    console.error('pix: the API made no Pix', error.status, error.body);
+    return respond(null, { revalidate: '' });
+  }
+}
+
+/** The order codes the API makes: `OR-` and 16 hex digits. */
+const ORDER_CODE = /^OR-[0-9a-f]{16}$/;
+
+/**
+ * Where the member's Pix stands. `expirado` too for an order that is not
+ * the member's (404) or a code the API never makes; null when the API could
+ * not tell, and the checkout asks again. Touches no query on screen, paid
+ * or not: the checkout asks every few seconds, and once paid it refreshes
+ * the courses itself when it closes, so the page behind it does not drop
+ * the checkout as the course it was opened from unlocks.
+ */
+export async function readPixPayment(code: string): Promise<PixStatus | null> {
+  if (!ORDER_CODE.test(code)) return respond('expirado', { revalidate: '' });
+  try {
+    const order = await api<{ status: ApiOrderStatus }>(`/pix_orders/${code}`);
+    return respond(toPixStatus(order.status), { revalidate: '' });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    if (error.status === 400 || error.status === 404)
+      return respond('expirado', { revalidate: '' });
+    return respond(null, { revalidate: '' });
   }
 }
 

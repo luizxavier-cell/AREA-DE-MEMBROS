@@ -18,16 +18,23 @@ export type ApiAsset = {
   play_url?: string | null;
 };
 
+/** Who a trail is for. A `subscriber_only` trail is what the lifetime access unlocks. */
+export type ApiTrailAccess = 'public' | 'subscriber_only' | 'premium_purchase' | 'follower';
+
 export type ApiTrail = {
   id: string;
   title: string;
   description: string | null;
   banner_asset: ApiAsset | null;
+  access_type: ApiTrailAccess;
   published_at: string | null;
   /** In the feed: how many videos the trail has, and what they run together. */
   videos_count?: number;
   duration_in_milliseconds?: number;
-  /** The offer to a viewer without access; null when the member has it. */
+  /**
+   * A `premium_purchase` trail's price to a viewer without it; null when the
+   * member has it, and always for every other kind of trail.
+   */
   pricing: object | null;
 };
 
@@ -47,6 +54,11 @@ export type ApiVideo = {
 export type ApiPage<K extends string, T> = Record<K, T[]> & {
   has_more: boolean;
   next_cursor: string | null;
+  /**
+   * In the trails feed and a trail's videos: whether the member has the
+   * channel's access, which opens every `subscriber_only` trail.
+   */
+  has_active_subscription?: boolean;
 };
 
 export type ApiWatchHistoryEntry = { watched_at: string; video?: ApiVideo };
@@ -115,11 +127,17 @@ export function toLesson(video: ApiVideo): Lesson {
   };
 }
 
-export function toCourse(trail: ApiTrail, videos: ApiVideo[]): Course {
+/**
+ * A trail as a course. `unlocked` says whether the member has the channel's
+ * access (the listing's `has_active_subscription`): a `subscriber_only`
+ * trail is locked without it, a trail with a price is locked until bought,
+ * and so is one whose videos the API lets none play.
+ */
+export function toCourse(trail: ApiTrail, videos: ApiVideo[], unlocked = false): Course {
   const description = trail.description?.trim() ?? '';
   const seed = hash(trail.id);
-  // Locked: the API offers a price instead, and signs none of its videos.
   const locked =
+    (trail.access_type === 'subscriber_only' && !unlocked) ||
     trail.pricing !== null ||
     (videos.length > 0 && videos.every((video) => !video.asset.play_endpoint));
 
@@ -144,6 +162,7 @@ export function toCourse(trail: ApiTrail, videos: ApiVideo[]): Course {
 /** A trail as the landing page lists it: read from the feed alone, without its videos. */
 export function toHubCourse(trail: ApiTrail): HubCourse {
   return {
+    // A visitor's view: who has access is not the landing page's business.
     course: toCourse(trail, []),
     lessonCount: trail.videos_count ?? 0,
     durationSec: Math.round((trail.duration_in_milliseconds ?? 0) / 1000),

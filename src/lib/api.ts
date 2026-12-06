@@ -2,7 +2,8 @@
 // para ler e gravar dados.
 //
 // Cursos (as trilhas do CreatorChannel), aulas (os vídeos de cada trilha), o
-// progresso, a foto de perfil do criador, a conta do membro, o cadastro, o login
+// progresso, o acesso vitalício que libera os cursos bloqueados e o Pix que o
+// paga, a foto de perfil do criador, a conta do membro, o cadastro, o login
 // (e-mail e senha, ou Google pelas rotas em src/routes/entrar-com-google), a senha,
 // o e-mail, o nome de usuário, os avisos do criador e as notificações vêm do
 // backend por um BFF: cada função abaixo marcada
@@ -17,7 +18,17 @@ import { query } from '@solidjs/router';
 import * as backend from '../server/backend';
 import * as data from './mock-data';
 import type { CableTicket } from './cable';
-import type { Course, Hub, Member, Notice, NotificationSettings, Notifications } from './types';
+import type {
+  Course,
+  Hub,
+  Member,
+  Notice,
+  NotificationSettings,
+  Notifications,
+  Offer,
+  PixCharge,
+  PixStatus,
+} from './types';
 
 /** Plain copies, so callers can never mutate the source of truth. */
 const clone = <T>(value: T): T => structuredClone(value);
@@ -42,6 +53,35 @@ export const getProgress = query(async () => {
   'use server';
   return backend.readProgress();
 }, 'progress');
+
+/**
+ * What unlocks the locked courses: lifetime access to all of them, paid
+ * once by Pix, at the price the API will charge. Null when the channel
+ * could not be read.
+ */
+export const getOffer = query(async (): Promise<Offer | null> => {
+  'use server';
+  return backend.readOffer();
+}, 'offer');
+
+/**
+ * Makes a Pix that pays the offer, in the member's name. Null when the API
+ * made none; the member can try again.
+ */
+export async function startPixPayment(): Promise<PixCharge | null> {
+  'use server';
+  return backend.startPixPayment();
+}
+
+/**
+ * Where a Pix stands, asked every few seconds while the checkout waits.
+ * Null when the API could not tell. Refreshes nothing: once paid, the
+ * checkout refreshes the courses as it closes.
+ */
+export async function readPixPayment(code: string): Promise<PixStatus | null> {
+  'use server';
+  return backend.readPixPayment(code);
+}
 
 /**
  * The lesson's playable URL (HLS), signed by the API for a few hours, so it

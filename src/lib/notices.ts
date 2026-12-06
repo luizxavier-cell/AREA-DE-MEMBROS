@@ -21,7 +21,7 @@ export type ApiDirectMessage = {
 
 /** What a message with no words of its own says, by the API's `kind`. */
 const KIND_TEXT: Record<string, string> = {
-  subscription_gift: 'Você ganhou uma assinatura de presente.',
+  subscription_gift: 'Você ganhou acesso a todos os cursos de presente.',
   premium_purchase_gift: 'Você ganhou um conteúdo de presente.',
   private_live_invite: 'Convite para uma live particular.',
   private_live_canceled: 'A live particular foi cancelada.',

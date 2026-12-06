@@ -406,7 +406,6 @@ export const courses: Course[] = [
     hue: 48,
     icon: 'briefcase',
     access: 'bloqueado',
-    offerUrl: '#',
     outcomes: [
       'Desenhar um funil de vendas simples',
       'Planejar um lançamento do zero',
@@ -558,8 +557,8 @@ export const faqs: Faq[] = [
       'Sim. A plataforma funciona em qualquer navegador, no computador, tablet ou celular, e o seu progresso é sincronizado entre os dispositivos.',
   },
   {
-    question: 'Por que alguns módulos aparecem bloqueados?',
+    question: 'Por que os cursos aparecem bloqueados?',
     answer:
-      'Alguns conteúdos são liberados de forma programada para você avançar no ritmo certo. A data de liberação aparece ao lado do módulo.',
+      'Eles são liberados com o acesso vitalício: um único pagamento via Pix desbloqueia todos os cursos, sem mensalidade. Toque em Desbloquear acesso em qualquer curso bloqueado.',
   },
 ];

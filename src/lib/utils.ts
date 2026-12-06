@@ -97,6 +97,13 @@ export function formatAgo(iso: string, now = Date.now()) {
   return formatDay(iso, now);
 }
 
+const priceFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** A price in cents, in reais: 23880 -> "R$ 238,80". */
+export function formatPrice(cents: number) {
+  return priceFormat.format(cents / 100);
+}
+
 /** Portuguese plural: plural(3, 'aula', 'aulas') -> "3 aulas" */
 export function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;

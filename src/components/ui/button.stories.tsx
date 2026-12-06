@@ -38,7 +38,7 @@ export const Outline: Story = { args: { variant: 'outline', children: 'Ver conte
 export const Ghost: Story = { args: { variant: 'ghost', children: 'Ver todos' } };
 
 export const Destructive: Story = {
-  args: { variant: 'destructive', children: 'Cancelar assinatura' },
+  args: { variant: 'destructive', children: 'Apagar anotação' },
 };
 
 export const Link: Story = { args: { variant: 'link', children: 'Esqueceu a senha?' } };

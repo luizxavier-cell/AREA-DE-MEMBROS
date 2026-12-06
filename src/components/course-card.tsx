@@ -59,9 +59,9 @@ export function CourseCard(props: CourseCardProps) {
       .flatMap((module) => module.lessons)
       .reduce((total, lesson) => total + lesson.durationSec, 0);
 
+  // A locked course says what it holds; its lock mark says it is locked.
   const meta = () => {
     if (props.meta) return props.meta;
-    if (props.course.access === 'bloqueado') return 'Não incluso no seu plano';
     if (props.course.access === 'em-breve' && props.course.launchAt)
       return `Lançamento em ${formatDate(props.course.launchAt)}`;
     if (props.stats?.status === 'concluido') return 'Concluído';

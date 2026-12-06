@@ -2,12 +2,14 @@ import type { Meta, StoryObj } from 'storybook-solidjs-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import banner from '../assets/demo-trail-banner.svg';
+import { PIX_CHECK_EVERY_MS, holdPix } from '../components/unlock';
 import {
   seedCourses,
   seedCreatorPhoto,
   seedMember,
   seedNotices,
   seedNotifications,
+  seedPix,
   seedProgress,
 } from '../server/example-backend';
 import { platform } from '../lib/config';
@@ -108,9 +110,9 @@ export const InicioTrilhasSemAulasCelular: Story = {
   beforeEach: seedTrailsWithBanners,
 };
 
-// A member whose plan has no course released yet: every course is one to buy
-// (or on its way). The billboard features one with an offer, and the
-// storefront, alone on the page, is a grid as wide as it.
+// A member with no course released yet: every course is locked (or on its
+// way). The billboard features a locked one and offers the lifetime access,
+// and the storefront, alone on the page, is a grid as wide as it.
 const outsidePlan = () =>
   courses.map((course) =>
     course.access === 'liberado' ? { ...course, access: 'bloqueado' as const } : course,
@@ -130,18 +132,19 @@ export const InicioNadaLiberado: Story = {
   args: { url: '/inicio' },
   beforeEach: () => seedOutsidePlan(),
   play: async ({ canvas }) => {
+    const first = outsidePlan().find((course) => course.access === 'bloqueado');
     await expect(
-      await canvas.findByRole('heading', { level: 1, name: 'Masterclass: Negócio Digital' }),
+      await canvas.findByRole('heading', { level: 1, name: first!.title }),
     ).toBeVisible();
-    await expect(canvas.getByRole('link', { name: 'Quero ter acesso' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Desbloquear acesso' })).toBeVisible();
     await expect(canvas.queryByRole('region', { name: /Meus cursos/ })).toBeNull();
     const store = canvas.getByRole('region', { name: 'Disponíveis para você' });
     await expect(within(store).getAllByRole('link')).toHaveLength(outsidePlan().length);
   },
 };
 
-// As the API sends them: trails with their banners, locked, with no offer
-// link, so the billboard leads to the course page.
+// As the API sends them: trails with their banners, locked. The billboard
+// offers the access, and leads to the course page for more.
 const lockedTrails = () =>
   courses
     .filter((course) => course.access === 'liberado')
@@ -157,11 +160,11 @@ export const InicioNadaLiberadoBanners: Story = {
     await expect(
       await canvas.findByRole('heading', { level: 1, name: first!.title }),
     ).toBeVisible();
-    await expect(canvas.getByRole('link', { name: 'Conhecer o curso' })).toHaveAttribute(
+    await expect(canvas.getByRole('button', { name: 'Desbloquear acesso' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Mais informações' })).toHaveAttribute(
       'href',
       `/cursos/${first!.id}`,
     );
-    await expect(canvas.queryByRole('link', { name: 'Quero ter acesso' })).toBeNull();
   },
 };
 
@@ -215,8 +218,35 @@ export const CursoConcluido: Story = {
 };
 
 export const CursoBloqueado: Story = {
-  name: 'Curso — fora do plano',
+  name: 'Curso — bloqueado',
   args: { url: '/cursos/masterclass-negocio-digital' },
+};
+
+// The whole way in: a locked course opens the checkout, its Pix is paid,
+// and "Começar a assistir" opens the course's first lesson, now unlocked.
+export const CursoDesbloqueadoComPix: Story = {
+  name: 'Curso — desbloqueado com Pix',
+  args: { url: '/cursos/masterclass-negocio-digital' },
+  beforeEach: () => {
+    seedPix({ status: 'pago' });
+    holdPix(null);
+    return () => {
+      seedPix();
+      holdPix(null);
+      seedCourses();
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Desbloquear acesso' }));
+    await expect(
+      await canvas.findByText('Acesso liberado!', {}, { timeout: PIX_CHECK_EVERY_MS + 4_000 }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: 'Começar a assistir' }));
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: 'Modelo de negócio do criador' }, WAIT),
+    ).toBeVisible();
+    await expect(canvas.queryByText('Aula bloqueada')).toBeNull();
+  },
 };
 
 export const CursoEmBreve: Story = {

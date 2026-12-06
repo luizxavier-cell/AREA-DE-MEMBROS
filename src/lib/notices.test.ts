@@ -49,7 +49,7 @@ describe('fromApiMessage', () => {
 
   it('says what a message with no words of its own is', () => {
     expect(fromApiMessage(rest({ content: '', kind: 'subscription_gift' }))?.text).toBe(
-      'Você ganhou uma assinatura de presente.',
+      'Você ganhou acesso a todos os cursos de presente.',
     );
   });
 });
