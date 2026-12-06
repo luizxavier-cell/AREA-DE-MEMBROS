@@ -1,6 +1,5 @@
 import type { JSX } from '@solidjs/web';
 
-import { platform } from '../lib/config';
 import { cn } from '../lib/utils';
 import { Wordmark } from './wordmark';
 
@@ -14,9 +13,8 @@ type SiteFooterProps = {
 };
 
 /**
- * The foot of the landing page and of the members area: the wordmark and the
- * support address. Always in the landing's space blue (`dark luxe`), in both
- * of the platform's themes.
+ * The foot of the landing page and of the members area: the wordmark. Always
+ * in the landing's space blue (`dark luxe`), in both of the platform's themes.
  */
 export function SiteFooter(props: SiteFooterProps) {
   return (
@@ -24,15 +22,7 @@ export function SiteFooter(props: SiteFooterProps) {
       <div
         class={cn('flex flex-col gap-5 py-12 text-sm text-muted-foreground', props.contentClass)}
       >
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Wordmark />
-          <a
-            href={`mailto:${platform.supportEmail}`}
-            class="w-fit rounded-sm underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            {platform.supportEmail}
-          </a>
-        </div>
+        <Wordmark />
         {props.children}
       </div>
     </footer>

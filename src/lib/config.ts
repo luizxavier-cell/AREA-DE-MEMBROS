@@ -13,5 +13,4 @@ export const platform = {
     name: 'Luiz Xavier',
     role: 'Gestor de tráfego e mentor',
   },
-  supportEmail: 'suporte@exemplo.com',
 } as const;

@@ -303,10 +303,6 @@ const faqs = [
     question: 'E se eu perder uma Live?',
     answer: 'A gravação fica disponível no hub, junto dos cursos.',
   },
-  {
-    question: 'Como falo com o suporte?',
-    answer: `Escreva para ${platform.supportEmail}.`,
-  },
 ];
 
 /** The main button: a lit pill with a glow under it. */

@@ -21,10 +21,8 @@ export const Plataforma: Story = {
   args: { class: 'starry bg-background', contentClass: 'px-4 sm:px-6 lg:px-12' },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('contentinfo')).toHaveTextContent(platform.name);
-    await expect(canvas.getByRole('link', { name: platform.supportEmail })).toHaveAttribute(
-      'href',
-      `mailto:${platform.supportEmail}`,
-    );
+    // No support channel yet: the footer offers no address to write to.
+    await expect(canvas.queryByRole('link')).toBeNull();
   },
 };
 
@@ -43,7 +41,7 @@ export const Landing: Story = {
   },
 };
 
-/** On a phone the brand and the address stack. */
+/** On a phone, with the page's narrower gutters. */
 export const Celular: Story = {
   name: 'Celular',
   args: Plataforma.args,

@@ -292,7 +292,7 @@ function LessonView(props: { course: Course; current: LessonRef; progress: Progr
             <p>
               Ministrada por{' '}
               <span class="font-medium text-foreground">{props.course.instructor}</span>. Dúvidas?
-              Fale com a gente pela página de Ajuda.
+              Veja as respostas na página de Ajuda.
             </p>
           </div>
         </TabsContent>
