@@ -1,7 +1,7 @@
 import { Title } from '@solidjs/meta';
 import { useSearchParams, type RouteDefinition } from '@solidjs/router';
 import { For, Show, createMemo, createSignal } from 'solid-js';
-import { Search, SearchX } from 'lucide';
+import { Layers, Search, SearchX } from 'lucide';
 
 import { CourseCard } from '../../../components/course-card';
 import { Button } from '../../../components/ui/button';
@@ -47,6 +47,9 @@ export default function CoursesPage() {
 
   const matches = (text: string) => fold(text).includes(fold(term().trim()));
 
+  // Nothing in the plan yet: no progress to filter by, and nothing a search could fix.
+  const noneInPlan = createMemo(() => courses().every((course) => course.access !== 'liberado'));
+
   const visible = createMemo(() =>
     courses()
       .filter((course) => course.access === 'liberado')
@@ -72,24 +75,26 @@ export default function CoursesPage() {
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <h1 class="text-3xl font-semibold tracking-tight">Meus cursos</h1>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div
-              role="group"
-              aria-label="Filtrar por situação"
-              class="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0"
-            >
-              <For each={filters}>
-                {(item) => (
-                  <button
-                    type="button"
-                    aria-pressed={filter() === item.value ? 'true' : 'false'}
-                    class="h-9 shrink-0 rounded-full bg-foreground/5 px-4 text-sm font-medium whitespace-nowrap text-foreground/80 transition-colors outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-foreground aria-pressed:text-background"
-                    onClick={() => setFilter(item.value)}
-                  >
-                    {item.label}
-                  </button>
-                )}
-              </For>
-            </div>
+            <Show when={!noneInPlan()}>
+              <div
+                role="group"
+                aria-label="Filtrar por situação"
+                class="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+              >
+                <For each={filters}>
+                  {(item) => (
+                    <button
+                      type="button"
+                      aria-pressed={filter() === item.value ? 'true' : 'false'}
+                      class="h-9 shrink-0 rounded-full bg-foreground/5 px-4 text-sm font-medium whitespace-nowrap text-foreground/80 transition-colors outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-foreground aria-pressed:text-background"
+                      onClick={() => setFilter(item.value)}
+                    >
+                      {item.label}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
             <div class="relative sm:w-64">
               <label for="filtro-cursos" class="sr-only">
                 Filtrar cursos
@@ -117,22 +122,33 @@ export default function CoursesPage() {
           <Show
             when={visible().length > 0}
             fallback={
-              <Empty
-                icon={<Icon icon={SearchX} />}
-                title="Nenhum curso encontrado"
-                description="Tente outro termo de busca ou mude o filtro selecionado."
+              <Show
+                when={!noneInPlan()}
+                fallback={
+                  <Empty
+                    icon={<Icon icon={Layers} />}
+                    title="Nenhum curso liberado ainda"
+                    description="Quando um curso entrar no seu plano, ele aparece aqui."
+                  />
+                }
               >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setTerm('');
-                    setFilter('todos');
-                  }}
+                <Empty
+                  icon={<Icon icon={SearchX} />}
+                  title="Nenhum curso encontrado"
+                  description="Tente outro termo de busca ou mude o filtro selecionado."
                 >
-                  Limpar filtros
-                </Button>
-              </Empty>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setTerm('');
+                      setFilter('todos');
+                    }}
+                  >
+                    Limpar filtros
+                  </Button>
+                </Empty>
+              </Show>
             }
           >
             <div class={grid}>

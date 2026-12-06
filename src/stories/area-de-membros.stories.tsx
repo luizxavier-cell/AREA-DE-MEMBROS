@@ -102,11 +102,100 @@ export const InicioTrilhasSemAulasCelular: Story = {
   beforeEach: seedTrailsWithBanners,
 };
 
+// A member whose plan has no course released yet: every course is one to buy
+// (or on its way). The billboard features one with an offer, and the
+// storefront, alone on the page, is a grid as wide as it.
+const outsidePlan = () =>
+  courses.map((course) =>
+    course.access === 'liberado' ? { ...course, access: 'bloqueado' as const } : course,
+  );
+
+const seedOutsidePlan = (next = outsidePlan()) => {
+  seedCourses(next);
+  seedProgress({ completed: [], lastLesson: {} });
+  return () => {
+    seedCourses();
+    seedProgress();
+  };
+};
+
+export const InicioNadaLiberado: Story = {
+  name: 'Início — nenhum curso liberado',
+  args: { url: '/inicio' },
+  beforeEach: () => seedOutsidePlan(),
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: 'Masterclass: Negócio Digital' }),
+    ).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Quero ter acesso' })).toBeVisible();
+    await expect(canvas.queryByRole('region', { name: /Meus cursos/ })).toBeNull();
+    const store = canvas.getByRole('region', { name: 'Disponíveis para você' });
+    await expect(within(store).getAllByRole('link')).toHaveLength(outsidePlan().length);
+  },
+};
+
+// As the API sends them: trails with their banners, locked, with no offer
+// link, so the billboard leads to the course page.
+const lockedTrails = () =>
+  courses
+    .filter((course) => course.access === 'liberado')
+    .slice(0, 3)
+    .map((course) => ({ ...course, access: 'bloqueado' as const, coverUrl: banner }));
+
+export const InicioNadaLiberadoBanners: Story = {
+  name: 'Início — nenhum curso liberado, trilhas com banner',
+  args: { url: '/inicio' },
+  beforeEach: () => seedOutsidePlan(lockedTrails()),
+  play: async ({ canvas }) => {
+    const [first] = lockedTrails();
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: first!.title }),
+    ).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Conhecer o curso' })).toHaveAttribute(
+      'href',
+      `/cursos/${first!.id}`,
+    );
+    await expect(canvas.queryByRole('link', { name: 'Quero ter acesso' })).toBeNull();
+  },
+};
+
+export const InicioNadaLiberadoCelular: Story = {
+  name: 'Início — nenhum curso liberado, celular',
+  args: { url: '/inicio' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  beforeEach: () => seedOutsidePlan(lockedTrails()),
+};
+
+export const InicioSemCursos: Story = {
+  name: 'Início — nenhum curso publicado',
+  args: { url: '/inicio' },
+  beforeEach: () => seedOutsidePlan([]),
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: 'Nenhum curso por aqui ainda' }),
+    ).toBeVisible();
+  },
+};
+
 export const MeusCursos: Story = { name: 'Meus cursos', args: { url: '/cursos' } };
 
 export const BuscaSemResultado: Story = {
   name: 'Meus cursos — busca sem resultado',
   args: { url: '/cursos?busca=astronomia' },
+};
+
+// Nothing in the plan: the page says so instead of blaming a search, and
+// drops the progress filters; the storefront stays below.
+export const MeusCursosNadaLiberado: Story = {
+  name: 'Meus cursos — nenhum curso liberado',
+  args: { url: '/cursos' },
+  beforeEach: () => seedOutsidePlan(),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('Nenhum curso liberado ainda')).toBeVisible();
+    await expect(canvas.queryByRole('group', { name: 'Filtrar por situação' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Limpar filtros' })).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Disponíveis para você' })).toBeVisible();
+  },
 };
 
 export const CursoEmAndamento: Story = {
