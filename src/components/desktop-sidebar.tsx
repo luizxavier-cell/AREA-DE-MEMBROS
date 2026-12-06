@@ -134,19 +134,19 @@ function SidebarProfile() {
     <DropdownMenu>
       {/* The name starts with the visible text, so voice control finds the
           button by what it shows (WCAG 2.5.3, label in name). */}
-      <DropdownMenuTrigger aria-label={`${member().name}, menu da conta`} class={row}>
+      <DropdownMenuTrigger aria-label={`@${member().username}, menu da conta`} class={row}>
         <Avatar
-          name={member().name}
+          name={member().username}
           src={member().avatarUrl}
           class="size-6"
           fallbackClass="bg-primary/15 text-[0.625rem] text-primary"
         />
-        <span class={label}>{member().name}</span>
+        <span class={label}>@{member().username}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="end" class="w-60">
         <DropdownMenuLabel class="grid font-normal">
-          <span class="truncate font-medium">{member().name}</span>
-          <span class="truncate text-xs text-muted-foreground">{member().plan}</span>
+          <span class="truncate font-medium">@{member().username}</span>
+          <span class="truncate text-xs text-muted-foreground">{member().email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem href={String(paths.conta())}>

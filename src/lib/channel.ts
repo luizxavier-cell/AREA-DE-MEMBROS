@@ -9,8 +9,7 @@ import type { HubMentor } from './types';
  * the API suggests in its place.
  */
 export type ApiProfileAsset =
-  | { id: string; play_url: string | null }
-  | { color: string; initial: string };
+  { id: string; play_url: string | null } | { color: string; initial: string };
 
 export type ApiChannel = {
   id: string;
@@ -27,7 +26,11 @@ export type ApiChannel = {
  * own, so a new photo is never hidden by a cached old one.
  */
 export function profilePhotoUrl(channel: ApiChannel): string | null {
-  const asset = channel.profile_asset;
+  return photoUrl(channel.profile_asset);
+}
+
+/** The image of a profile slot (a channel's or a member's), or null while it holds none. */
+export function photoUrl(asset: ApiProfileAsset): string | null {
   return 'play_url' in asset && asset.play_url ? asset.play_url : null;
 }
 

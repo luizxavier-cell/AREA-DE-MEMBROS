@@ -72,12 +72,15 @@ export type Course = {
   modules: CourseModule[];
 };
 
+/** The signed-in member's own account (src/lib/account.ts reads it from the API). */
 export type Member = {
-  name: string;
+  username: string;
   email: string;
-  avatarUrl?: string;
-  plan: string;
+  /** Unconfirmed, the account is deleted a month after it opened (see `deletionDate`). */
+  emailVerified: boolean;
+  /** When the account opened (ISO). */
   memberSince: string;
+  avatarUrl?: string;
 };
 
 /** Who runs the hub, on the landing page: the CreatorChannel's brand. */
@@ -104,15 +107,6 @@ export type Progress = {
   lastLesson: Record<string, string>;
   /** Course the member studied most recently. */
   lastCourseId?: string;
-};
-
-export type LiveEvent = {
-  id: string;
-  title: string;
-  startsAt: string;
-  durationMin: number;
-  host: string;
-  joinUrl: string;
 };
 
 export type Faq = { question: string; answer: string };

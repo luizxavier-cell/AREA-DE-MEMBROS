@@ -2,28 +2,31 @@
 // para ler e gravar dados.
 //
 // Cursos (as trilhas do CreatorChannel), aulas (os vídeos de cada trilha), o
-// progresso, a foto de perfil do criador, o cadastro, o login (e-mail e senha,
-// ou Google pelas rotas em src/routes/entrar-com-google), o nome de usuário, os avisos
-// do criador e as notificações vêm do backend por um BFF: cada função abaixo marcada
+// progresso, a foto de perfil do criador, a conta do membro, o cadastro, o login
+// (e-mail e senha, ou Google pelas rotas em src/routes/entrar-com-google), a senha,
+// o e-mail, o nome de usuário, os avisos do criador e as notificações vêm do
+// backend por um BFF: cada função abaixo marcada
 // 'use server' roda no servidor deste app (src/server/backend.ts), que chama
 // a API como o domain user logado. O navegador nunca fala com a API.
-// O resto ainda lê src/lib/mock-data.ts e vive em memória.
+// As perguntas da Ajuda são texto fixo, em src/lib/mock-data.ts.
 //
 // As leituras passam por query() do router: cache por chave, deduplicação
 // entre preload e render, e revalidação após mutações.
-import { query, revalidate } from '@solidjs/router';
+import { query } from '@solidjs/router';
 
 import * as backend from '../server/backend';
 import * as data from './mock-data';
 import type { CableTicket } from './cable';
 import type { Course, Hub, Member, Notice, NotificationSettings, Notifications } from './types';
 
-let member = data.member;
-
 /** Plain copies, so callers can never mutate the source of truth. */
 const clone = <T>(value: T): T => structuredClone(value);
 
-export const getMember = query(async (): Promise<Member> => clone(member), 'member');
+/** The member's own account: username, e-mail and whether it is confirmed. */
+export const getMember = query(async (): Promise<Member> => {
+  'use server';
+  return backend.readMember();
+}, 'member');
 
 export const getCourses = query(async (): Promise<Course[]> => {
   'use server';
@@ -71,8 +74,6 @@ export const getHub = query(async (): Promise<Hub> => {
   'use server';
   return backend.readHub();
 }, 'hub');
-
-export const getNextLive = query(async () => clone(data.nextLive), 'next-live');
 
 export const getFaqs = query(async () => clone(data.faqs), 'faqs');
 
@@ -155,13 +156,6 @@ export async function recordLessonVisit(courseId: string, lessonId: string) {
   return backend.recordVisit(courseId, lessonId);
 }
 
-export async function updateProfile(changes: Pick<Member, 'name' | 'email'>) {
-  member = { ...member, ...changes };
-  revalidate(getMember.key);
-}
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** E-mail and password sign-in, with no e-mail confirmation. False when they don't match. */
 export async function signIn(email: string, password: string): Promise<boolean> {
   'use server';
@@ -203,24 +197,59 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * E-mails a one-time code to reset the password. Resolves the same whether
- * or not the account exists, so the form can't be used to discover accounts.
+ * E-mails a one-time code to reset the password. Answers the same whether
+ * or not the account exists, so the form can't be used to discover
+ * accounts: `enviado`, or `limite` when the API holds new codes back.
  */
-export async function requestPasswordReset(_email: string): Promise<void> {
-  await wait(400);
+export async function requestPasswordReset(email: string) {
+  'use server';
+  return backend.requestPasswordReset(email);
 }
 
-/** Checks the code without using it up. False when wrong or expired. */
-export async function verifyResetCode(_email: string, code: string): Promise<boolean> {
-  await wait(400);
-  return code === data.mockAuth.resetCode;
+/**
+ * Sets the new password with the code `requestPasswordReset` e-mailed. The
+ * API checks the code only here, and uses it up when it is right.
+ */
+export async function resetPassword(code: string, password: string) {
+  'use server';
+  return backend.resetPassword(code, password);
 }
 
-/** Sets the new password. The backend must validate the code again here. */
-export async function resetPassword(
-  _email: string,
-  _code: string,
-  _password: string,
-): Promise<void> {
-  await wait(400);
+/** E-mails the signed-in member a code to change their password. */
+export async function sendPasswordCode() {
+  'use server';
+  return backend.sendPasswordCode();
+}
+
+/** Changes the signed-in member's password with that code; they stay signed in. */
+export async function changePassword(code: string, password: string) {
+  'use server';
+  return backend.changePassword(code, password);
+}
+
+/** E-mails the member a code to confirm their e-mail. */
+export async function sendVerificationCode() {
+  'use server';
+  return backend.sendVerificationCode();
+}
+
+/** Confirms the member's e-mail with that code. */
+export async function verifyEmail(code: string) {
+  'use server';
+  return backend.verifyEmail(code);
+}
+
+/** E-mails a code to a new address for the member's e-mail. */
+export async function requestEmailChange(email: string) {
+  'use server';
+  return backend.requestEmailChange(email);
+}
+
+/**
+ * Moves the member's e-mail to that address with the code sent there. Ends
+ * the session: the member signs in again with the new e-mail.
+ */
+export async function confirmEmailChange(code: string) {
+  'use server';
+  return backend.confirmEmailChange(code);
 }

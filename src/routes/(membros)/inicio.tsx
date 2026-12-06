@@ -89,7 +89,7 @@ export default function Home() {
       <Title>{`Início · ${platform.name}`}</Title>
 
       <Show when={featured()} fallback={<NoCourses />}>
-        {(entry) => <HomeBillboard entry={entry()} firstName={member().name.split(' ')[0]!} />}
+        {(entry) => <HomeBillboard entry={entry()} username={member().username} />}
       </Show>
 
       <div class="flex flex-col gap-6 md:gap-8">
@@ -163,7 +163,7 @@ export default function Home() {
   );
 }
 
-function HomeBillboard(props: { entry: Entry; firstName: string }) {
+function HomeBillboard(props: { entry: Entry; username: string }) {
   const course = () => props.entry.course;
   const stats = () => props.entry.stats;
   const lessonCount = () => course().modules.reduce((n, module) => n + module.lessons.length, 0);
@@ -177,7 +177,7 @@ function HomeBillboard(props: { entry: Entry; firstName: string }) {
   return (
     <Billboard course={course()}>
       <Eyebrow>
-        Olá, {props.firstName}! {greeting()}
+        Olá, @{props.username}! {greeting()}
       </Eyebrow>
       <div class="space-y-3">
         <h1 class="text-4xl font-bold tracking-tight text-balance md:text-5xl lg:text-6xl">

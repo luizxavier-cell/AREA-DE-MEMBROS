@@ -35,11 +35,12 @@ async function reachCodeStep(canvas: Canvas) {
   return canvas.findByLabelText('Código de verificação', {}, WAIT);
 }
 
-/** Walks the reset flow up to the new password screen and returns its field. */
-async function reachPasswordStep(canvas: Canvas) {
-  await userEvent.type(await reachCodeStep(canvas), mockAuth.resetCode);
-  await userEvent.click(canvas.getByRole('button', { name: 'Verificar código' }));
-  return canvas.findByLabelText('Nova senha', {}, WAIT);
+/** Fills the code screen (the code and the new password twice) and sends it. */
+async function submitReset(canvas: Canvas, code: string, confirmation = NEW_PASSWORD) {
+  await userEvent.type(await reachCodeStep(canvas), code);
+  await userEvent.type(canvas.getByLabelText('Nova senha'), NEW_PASSWORD);
+  await userEvent.type(canvas.getByLabelText('Confirmar nova senha'), confirmation);
+  await userEvent.click(canvas.getByRole('button', { name: 'Salvar nova senha' }));
 }
 
 /** The landing page at the root, with the example hub; its states are in Landing's stories. */
@@ -333,12 +334,14 @@ export const RecuperarSenhaValidacao: Story = {
   },
 };
 
+/** The code and the new password on one screen: the API checks the code only as it sets the password. */
 export const RecuperarSenhaCodigo: Story = {
-  name: 'Recuperar senha — código',
+  name: 'Recuperar senha — código e nova senha',
   args: { url: '/recuperar-senha' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await reachCodeStep(canvas)).toHaveFocus();
+    await expect(canvas.getByLabelText('Nova senha')).toBeVisible();
     await expect(canvas.getByRole('button', { name: /Reenviar código em/ })).toBeDisabled();
   },
 };
@@ -348,10 +351,10 @@ export const RecuperarSenhaCodigoIncorreto: Story = {
   args: { url: '/recuperar-senha' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(await reachCodeStep(canvas), '000000');
-    await userEvent.click(canvas.getByRole('button', { name: 'Verificar código' }));
+    await submitReset(canvas, '000000');
     await expect(await canvas.findByText(/Código incorreto ou expirado/, {}, WAIT)).toBeVisible();
     await expect(canvas.getByLabelText('Código de verificação')).toHaveValue('');
+    await expect(canvas.getByLabelText('Código de verificação')).toHaveFocus();
   },
 };
 
@@ -361,23 +364,12 @@ export const RecuperarSenhaCodigoCelular: Story = {
   globals: { viewport: { value: 'mobile2', isRotated: false } },
 };
 
-export const RecuperarSenhaNova: Story = {
-  name: 'Recuperar senha — nova senha',
-  args: { url: '/recuperar-senha' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await reachPasswordStep(canvas)).toHaveFocus();
-  },
-};
-
 export const RecuperarSenhaDiferentes: Story = {
   name: 'Recuperar senha — senhas diferentes',
   args: { url: '/recuperar-senha' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(await reachPasswordStep(canvas), NEW_PASSWORD);
-    await userEvent.type(canvas.getByLabelText('Confirmar nova senha'), 'outra-senha-123');
-    await userEvent.click(canvas.getByRole('button', { name: 'Salvar nova senha' }));
+    await submitReset(canvas, mockAuth.code, 'outra-senha-123');
     await expect(await canvas.findByText('As senhas não conferem.')).toBeVisible();
     await expect(canvas.getByLabelText('Confirmar nova senha')).toHaveFocus();
   },
@@ -388,9 +380,7 @@ export const RecuperarSenhaConcluida: Story = {
   args: { url: '/recuperar-senha' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(await reachPasswordStep(canvas), NEW_PASSWORD);
-    await userEvent.type(canvas.getByLabelText('Confirmar nova senha'), NEW_PASSWORD);
-    await userEvent.click(canvas.getByRole('button', { name: 'Salvar nova senha' }));
+    await submitReset(canvas, mockAuth.code);
     await expect(
       await canvas.findByRole('heading', { name: 'Senha alterada' }, WAIT),
     ).toBeVisible();

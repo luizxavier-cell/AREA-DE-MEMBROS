@@ -5,12 +5,13 @@ import banner from '../assets/demo-trail-banner.svg';
 import {
   seedCourses,
   seedCreatorPhoto,
+  seedMember,
   seedNotices,
   seedNotifications,
   seedProgress,
 } from '../server/example-backend';
 import { platform } from '../lib/config';
-import { courses } from '../lib/mock-data';
+import { courses, member, mockAuth } from '../lib/mock-data';
 import { Screen } from './screen';
 
 // Full screens of the members area, rendered by the real app at each URL.
@@ -25,8 +26,10 @@ const meta = {
   tags: ['!autodocs'],
   parameters: { layout: 'fullscreen' },
   argTypes: { url: { control: 'text' } },
-  // Opening the Avisos page or the bell marks things read: every story starts unread.
+  // Opening the Avisos page or the bell marks things read, and the account
+  // stories confirm or change the e-mail: every story starts from the seed.
   beforeEach: () => {
+    seedMember();
     seedNotices();
     seedNotifications();
   },
@@ -34,6 +37,9 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** The example backend answers a code after a pause, like the API. */
+const WAIT = { timeout: 5000 };
 
 /**
  * The one copy of a text on screen: the bell's panel is in the page twice
@@ -223,7 +229,137 @@ export const CursoNaoEncontrado: Story = {
   args: { url: '/cursos/curso-que-nao-existe' },
 };
 
-export const MinhaConta: Story = { name: 'Minha conta', args: { url: '/conta' } };
+/** A member who opened the account on 28 Nov and has not confirmed the e-mail yet. */
+const seedUnconfirmed = () =>
+  seedMember({ ...member, emailVerified: false, memberSince: '2026-11-28T10:00:00-03:00' });
+
+// Unconfirmed, the API deletes the account a month after it opened: every
+// page says until when, and leads to Minha conta.
+export const InicioEmailNaoConfirmado: Story = {
+  name: 'Início — e-mail não confirmado',
+  args: { url: '/inicio' },
+  beforeEach: seedUnconfirmed,
+  play: async ({ canvas }) => {
+    const banner = await canvas.findByRole('region', { name: /Confirme seu e-mail/ });
+    await expect(banner).toHaveTextContent('Confirme seu e-mail até 28 de dez. de 2026.');
+    await expect(within(banner).getByRole('link', { name: 'Confirmar e-mail' })).toHaveAttribute(
+      'href',
+      '/conta',
+    );
+  },
+};
+
+// Lost the e-mail, or typed it wrong: the banner's other way opens the change
+// at once, on Minha conta, where the banner gives way to the e-mail card.
+export const InicioEmailNaoConfirmadoTrocar: Story = {
+  name: 'Início — e-mail não confirmado, trocar',
+  args: { url: '/inicio' },
+  beforeEach: seedUnconfirmed,
+  play: async ({ canvas, userEvent }) => {
+    const banner = await canvas.findByRole('region', { name: /Confirme seu e-mail/ });
+    await userEvent.click(within(banner).getByRole('link', { name: 'Trocar e-mail' }));
+    await expect(await canvas.findByLabelText('Novo e-mail', {}, WAIT)).toHaveFocus();
+    await expect(canvas.queryByRole('region', { name: /Confirme seu e-mail/ })).toBeNull();
+  },
+};
+
+export const InicioEmailNaoConfirmadoCelular: Story = {
+  name: 'Início — e-mail não confirmado, celular',
+  args: { url: '/inicio' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  beforeEach: seedUnconfirmed,
+};
+
+// What the API knows of the member: the username, since when, the e-mail.
+export const MinhaConta: Story = {
+  name: 'Minha conta',
+  args: { url: '/conta' },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('@ana.souza', { selector: 'p' })).toBeVisible();
+    await expect(canvas.getByText('Membro desde 14 de mar. de 2026')).toBeVisible();
+    await expect(canvas.getByText('Confirmado')).toBeVisible();
+  },
+};
+
+// The code goes to the e-mail; a wrong one is refused, the right one confirms it.
+export const MinhaContaConfirmarEmail: Story = {
+  name: 'Minha conta — confirmar e-mail',
+  args: { url: '/conta' },
+  beforeEach: seedUnconfirmed,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText('Não confirmado')).toBeVisible();
+    await expect(canvas.getByText('28 de dez. de 2026')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Enviar código de confirmação' }));
+
+    const field = await canvas.findByLabelText('Código de verificação', {}, WAIT);
+    await expect(field).toHaveFocus();
+    await userEvent.type(field, '000000');
+    await userEvent.click(canvas.getByRole('button', { name: 'Confirmar e-mail' }));
+    await expect(await canvas.findByText(/Código incorreto ou expirado/, {}, WAIT)).toBeVisible();
+
+    await userEvent.type(field, mockAuth.code);
+    await userEvent.click(canvas.getByRole('button', { name: 'Confirmar e-mail' }));
+    await expect(await canvas.findByRole('status', {}, WAIT)).toHaveTextContent(
+      'E-mail confirmado',
+    );
+    await expect(await canvas.findByText('Confirmado')).toBeVisible();
+  },
+};
+
+// Typed wrong at sign-up: the code goes to the new address, and the change ends the session.
+export const MinhaContaTrocarEmail: Story = {
+  name: 'Minha conta — trocar e-mail',
+  args: { url: '/conta' },
+  beforeEach: seedUnconfirmed,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Trocar e-mail' }));
+    const address = await canvas.findByLabelText('Novo e-mail');
+    await userEvent.type(address, member.email);
+    await userEvent.click(canvas.getByRole('button', { name: 'Enviar código' }));
+    await expect(await canvas.findByText('Esse já é o seu e-mail.')).toBeVisible();
+
+    await userEvent.clear(address);
+    await userEvent.type(address, 'ana.nova@email.com');
+    await userEvent.click(canvas.getByRole('button', { name: 'Enviar código' }));
+    const field = await canvas.findByLabelText('Código de verificação', {}, WAIT);
+    await expect(canvas.getByText('ana.nova@email.com')).toBeVisible();
+    await userEvent.type(field, mockAuth.code);
+    await userEvent.click(canvas.getByRole('button', { name: 'Trocar e-mail' }));
+    await expect(await canvas.findByRole('status', {}, WAIT)).toHaveTextContent(
+      'E-mail trocado para ana.nova@email.com',
+    );
+    await expect(canvas.getByRole('link', { name: 'Entrar de novo' })).toBeVisible();
+  },
+};
+
+// No current password: a code goes to the e-mail, and comes back with the new password.
+export const MinhaContaSenhaCodigo: Story = {
+  name: 'Minha conta — alterar senha, código',
+  args: { url: '/conta' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Segurança' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Enviar código' }));
+    await expect(await canvas.findByLabelText('Código de verificação', {}, WAIT)).toHaveFocus();
+    await expect(canvas.getByLabelText('Nova senha')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /Reenviar código em/ })).toBeDisabled();
+  },
+};
+
+export const MinhaContaSenha: Story = {
+  name: 'Minha conta — alterar senha',
+  args: { url: '/conta' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Segurança' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Enviar código' }));
+    const field = await canvas.findByLabelText('Código de verificação', {}, WAIT);
+    await userEvent.type(field, mockAuth.code);
+    await userEvent.type(canvas.getByLabelText('Nova senha'), 'nova-senha-123');
+    await userEvent.type(canvas.getByLabelText('Confirmar nova senha'), 'nova-senha-123');
+    await userEvent.click(canvas.getByRole('button', { name: 'Atualizar senha' }));
+    await expect(await canvas.findByRole('status', {}, WAIT)).toHaveTextContent('Senha atualizada');
+    await expect(canvas.getByRole('button', { name: 'Enviar código' })).toBeVisible();
+  },
+};
 
 // The Creator's notices: read only, newest first, the photo the channel's own.
 // Opening the page marks them read, which clears the count on the Avisos link.
@@ -235,7 +371,7 @@ export const Avisos: Story = {
     const notices = within(
       canvas.getByRole('list', { name: `Avisos de ${platform.creator.name}` }),
     ).getAllByRole('listitem');
-    await expect(notices[0]).toHaveTextContent(/gravação da mentoria de ontem/);
+    await expect(notices[0]).toHaveTextContent(/Hoje às 20h tem mentoria ao vivo/);
     await expect(canvas.queryByRole('textbox')).toBeNull();
     const [photo] = canvas.getAllByRole('img', { name: platform.creator.name });
     await waitFor(() => expect((photo as HTMLImageElement).naturalWidth).toBeGreaterThan(0));

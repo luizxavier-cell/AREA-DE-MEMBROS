@@ -4,7 +4,6 @@ import type { JSX } from '@solidjs/web';
 import {
   Bell,
   BookOpen,
-  CalendarPlus,
   CircleQuestionMark,
   House,
   LogOut,
@@ -15,15 +14,13 @@ import {
 
 import {
   getMember,
-  getNextLive,
   getNotifications,
   getUnreadNotifications,
   markNotificationsSeen,
 } from '../lib/api';
-import { googleCalendarUrl } from '../lib/calendar';
 import { unreadLabel } from '../lib/notifications';
 import type { Member, MemberNotification } from '../lib/types';
-import { cn, formatAgo, formatDateTime } from '../lib/utils';
+import { cn, formatAgo } from '../lib/utils';
 import { paths } from '../router';
 import { ThemeToggle } from './theme-toggle';
 import { buttonVariants } from './ui/button';
@@ -145,9 +142,8 @@ function SearchBox() {
 }
 
 /**
- * The bell: the member's notifications and the next live session, in a
- * native popover (light dismiss and Escape for free) pinned under the bar's
- * right edge.
+ * The bell: the member's notifications, in a native popover (light dismiss
+ * and Escape for free) pinned under the bar's right edge.
  */
 function Notices() {
   const id = createUniqueId();
@@ -159,7 +155,7 @@ function Notices() {
         type="button"
         popovertarget={id}
         class={cn(iconButton, 'relative')}
-        title="Notificações e próxima aula ao vivo"
+        title="Notificações"
         aria-label={bellName(unread())}
       >
         <Icon icon={Bell} />
@@ -171,12 +167,11 @@ function Notices() {
 }
 
 /**
- * The bell's popover: the next live session and the member's notifications,
- * newest first (see Notices). Opening it marks them seen at the API, which
- * clears the count; the ones that were new keep their tint until it closes.
+ * The bell's popover: the member's notifications, newest first (see
+ * Notices). Opening it marks them seen at the API, which clears the count;
+ * the ones that were new keep their tint until it closes.
  */
 export function NotificationsPanel(props: { id: string; class: string }) {
-  const live = createMemo(() => getNextLive());
   const notifications = createMemo(() => getNotifications());
   const [opened, setOpened] = createSignal(false);
 
@@ -201,31 +196,6 @@ export function NotificationsPanel(props: { id: string; class: string }) {
         props.class,
       )}
     >
-      <section class="border-b p-4" aria-labelledby={`${props.id}-live`}>
-        <h2
-          id={`${props.id}-live`}
-          class="flex items-center gap-2 text-xs font-medium text-muted-foreground"
-        >
-          <span class="relative flex size-2">
-            <span class="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-60" />
-            <span class="relative inline-flex size-2 rounded-full bg-red-500" />
-          </span>
-          Próximo ao vivo
-        </h2>
-        <p class="mt-2 leading-snug font-medium">{live().title}</p>
-        <p class="mt-1 text-xs text-muted-foreground first-letter:uppercase">
-          {formatDateTime(live().startsAt)} · {live().durationMin} min
-        </p>
-        <a
-          href={googleCalendarUrl(live())}
-          target="_blank"
-          rel="noopener noreferrer"
-          class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-3 w-full')}
-        >
-          <Icon icon={CalendarPlus} />
-          Adicionar à agenda
-        </a>
-      </section>
       <section class="p-2" aria-labelledby={`${props.id}-notificacoes`}>
         <h2
           id={`${props.id}-notificacoes`}
@@ -313,7 +283,7 @@ function UserMenu(props: { member: Member }) {
         class="flex rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <Avatar
-          name={props.member.name}
+          name={props.member.username}
           src={props.member.avatarUrl}
           class="size-8 rounded-md"
           fallbackClass="rounded-md bg-primary/15 text-primary"
@@ -321,8 +291,8 @@ function UserMenu(props: { member: Member }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="w-60">
         <DropdownMenuLabel class="grid font-normal">
-          <span class="truncate font-medium">{props.member.name}</span>
-          <span class="truncate text-xs text-muted-foreground">{props.member.plan}</span>
+          <span class="truncate font-medium">@{props.member.username}</span>
+          <span class="truncate text-xs text-muted-foreground">{props.member.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem href={String(paths.conta())}>

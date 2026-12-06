@@ -6,7 +6,20 @@
 // Storybook (which has no server) and the demo build (VITE_DEMO=true) swap
 // this module for ./example-backend.ts, which serves the example data instead.
 import { getRequestEvent, respond } from '@solidjs/web';
+import type { RequestEvent, ResponseStub } from '@solidjs/web';
 
+import {
+  codeRefusal,
+  emailChangeRefusal,
+  passwordRefusal,
+  toMember,
+  type ApiDomainUser,
+  type CodeResult,
+  type CodeSent,
+  type EmailChangeSent,
+  type PasswordResult,
+  type VerificationSent,
+} from '../lib/account';
 import { bannerUrl, profilePhotoUrl, toHubMentor, type ApiChannel } from '../lib/channel';
 import {
   toCourse,
@@ -27,6 +40,7 @@ import {
 import type {
   Course,
   Hub,
+  Member,
   Notice,
   NotificationSettings,
   Notifications,
@@ -47,6 +61,7 @@ import {
   type ApiAccount,
   type ApiTokens,
 } from './lucky';
+import { seal, signedCookie, unseal } from './session';
 
 type Catalog = { trail: ApiTrail; videos: ApiVideo[] }[];
 
@@ -407,6 +422,184 @@ export async function createUsername(username: string): Promise<UsernameResult> 
   }
   await markUsernameMade();
   return 'feito';
+}
+
+/** The signed-in member's account. */
+function account(): Promise<ApiDomainUser> {
+  return api<ApiDomainUser>('/domain_users/me');
+}
+
+/** The member's own account: their username, e-mail and whether it is confirmed. */
+export async function readMember(): Promise<Member> {
+  return toMember(await account());
+}
+
+/** Whether the API refused the operation's fields (an `Avram::InvalidOperationError`). */
+const refused = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.status === 400 || error.status === 422);
+
+const tooMany = (error: unknown) => error instanceof ApiError && error.status === 429;
+
+/**
+ * Asks the API to e-mail a password reset code to an account of this
+ * channel. Its id, which the reset names, when there is one; null when no
+ * account has the e-mail.
+ */
+async function requestResetCode(email: string): Promise<string | null | 'limite'> {
+  try {
+    const { domain_user_id } = await api<{ domain_user_id: string }>(
+      '/domain_users/auth/request_reset_password',
+      {
+        method: 'POST',
+        auth: false,
+        body: { reset_password: { creator_channel_id: creatorChannelId(), email } },
+      },
+    );
+    return domain_user_id;
+  } catch (error) {
+    if (tooMany(error)) return 'limite';
+    if (error instanceof ApiError && (error.status === 404 || refused(error))) return null;
+    throw error;
+  }
+}
+
+/** Sets an account's password with the code e-mailed to it. Signs it out everywhere. */
+async function setPassword(
+  userId: string,
+  code: string,
+  password: string,
+): Promise<PasswordResult> {
+  try {
+    await api(`/domain_users/auth/${encodeURIComponent(userId)}/reset_password`, {
+      method: 'PUT',
+      auth: false,
+      body: { reset_password: { token: code, password, password_confirmation: password } },
+    });
+    return 'feito';
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return 'codigo';
+    if (refused(error)) return passwordRefusal(error.body);
+    throw error;
+  }
+}
+
+/** As long as the API keeps a code (`OneTimePassword` ttl_seconds). */
+const CODE_TTL_SECONDS = 15 * 60;
+
+/**
+ * Which account a reset is for, between asking for the code and using it:
+ * sealed, so no one reads in the cookie whether an e-mail has an account.
+ */
+const resetCookie = signedCookie('password_reset', { maxAge: CODE_TTL_SECONDS });
+
+const requestEvent = () => getRequestEvent() as RequestEvent & { response: ResponseStub };
+
+/**
+ * E-mails a code to reset the password of the account with this e-mail, if
+ * there is one. Answers the same either way: when there is none, the cookie
+ * holds the seal of an id no account has, so it can't tell them apart.
+ */
+export async function requestPasswordReset(email: string): Promise<CodeSent> {
+  const userId = await requestResetCode(email);
+  if (userId === 'limite') return respond('limite', { revalidate: '' });
+  requestEvent().response.headers.append(
+    'set-cookie',
+    await resetCookie.serialize(await seal(userId ?? crypto.randomUUID())),
+  );
+  return respond('enviado', { revalidate: '' });
+}
+
+/** Sets a new password with the code `requestPasswordReset` e-mailed. */
+export async function resetPassword(code: string, password: string): Promise<PasswordResult> {
+  const e = requestEvent();
+  const sealed = await resetCookie.parse(e.request.headers.get('cookie'));
+  const userId = sealed ? await unseal(sealed) : null;
+  const result = userId ? await setPassword(userId, code, password) : 'codigo';
+  if (result === 'feito') {
+    e.response.headers.append('set-cookie', await resetCookie.serialize('', { maxAge: 0 }));
+  }
+  return respond(result, { revalidate: '' });
+}
+
+/** E-mails the signed-in member a code to change their password. */
+export async function sendPasswordCode(): Promise<CodeSent> {
+  const { email } = await account();
+  const sent = await requestResetCode(email);
+  return respond(sent === 'limite' ? 'limite' : 'enviado', { revalidate: '' });
+}
+
+/**
+ * Changes the signed-in member's password with the code `sendPasswordCode`
+ * e-mailed. The API then signs the account out everywhere; this browser
+ * signs back in with the new password, so the member stays in.
+ */
+export async function changePassword(code: string, password: string): Promise<PasswordResult> {
+  const { id, email } = await account();
+  const result = await setPassword(id, code, password);
+  if (result === 'feito') await signIn(email, password);
+  return respond(result, { revalidate: '' });
+}
+
+/** E-mails the member a code to confirm their e-mail; `confirmado` when it already is. */
+export async function sendVerificationCode(): Promise<VerificationSent> {
+  try {
+    await api('/domain_users/verify_email', { method: 'POST' });
+    return respond('enviado', { revalidate: '' });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      return respond('confirmado', { revalidate: 'member' });
+    }
+    if (tooMany(error)) return respond('limite', { revalidate: '' });
+    throw error;
+  }
+}
+
+/** Confirms the member's e-mail with the code `sendVerificationCode` e-mailed. */
+export async function verifyEmail(code: string): Promise<CodeResult> {
+  try {
+    await api('/domain_users/verify_email', {
+      method: 'PUT',
+      body: { verify_email: { token: code } },
+    });
+    return respond('feito', { revalidate: 'member' });
+  } catch (error) {
+    if (refused(error)) return respond(codeRefusal(error.body), { revalidate: '' });
+    throw error;
+  }
+}
+
+/** E-mails a code to the new address, which the change waits for. */
+export async function requestEmailChange(email: string): Promise<EmailChangeSent> {
+  try {
+    await api('/domain_users/change_email', {
+      method: 'POST',
+      body: { request_change_email: { new_email: email } },
+    });
+    return respond('enviado', { revalidate: '' });
+  } catch (error) {
+    if (tooMany(error)) return respond('limite', { revalidate: '' });
+    if (refused(error)) return respond(emailChangeRefusal(error.body), { revalidate: '' });
+    throw error;
+  }
+}
+
+/**
+ * Changes the member's e-mail to the one `requestEmailChange` sent the code
+ * to, which confirms it too. The API then signs the account out everywhere:
+ * the session ends here as well, and the member signs in with the new e-mail.
+ */
+export async function confirmEmailChange(code: string): Promise<CodeResult> {
+  try {
+    await api('/domain_users/change_email', {
+      method: 'PUT',
+      body: { process_change_email: { token: code } },
+    });
+  } catch (error) {
+    if (refused(error)) return respond(codeRefusal(error.body), { revalidate: '' });
+    throw error;
+  }
+  await endSession();
+  return respond('feito', { revalidate: '' });
 }
 
 /** The member's thread with the channel, where the Creator's notices are. */

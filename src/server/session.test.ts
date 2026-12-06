@@ -44,9 +44,7 @@ async function runRequest<T>(
 
 /** Extracts the session cookie pair ("session=...") from a response, ready for a Cookie header. */
 function sessionPair(response: Response): string {
-  const entries = response.headers
-    .getSetCookie()
-    .filter((c) => c.startsWith('session='));
+  const entries = response.headers.getSetCookie().filter((c) => c.startsWith('session='));
   expect(entries.length).toBeGreaterThan(0);
   return entries[entries.length - 1].split(';')[0];
 }
@@ -54,9 +52,8 @@ function sessionPair(response: Response): string {
 describe('session helper (real request/response cycle)', () => {
   it('login sets a signed, attribute-correct session cookie on the outgoing response', async () => {
     const { setSession } = await loadSession('secret-one');
-    const { response } = await runRequest(
-      new Request('http://localhost/login'),
-      () => setSession({ userId: 'user_1' }),
+    const { response } = await runRequest(new Request('http://localhost/login'), () =>
+      setSession({ userId: 'user_1' }),
     );
     const [cookie] = response.headers.getSetCookie();
     expect(cookie).toMatch(/^session=/);
@@ -89,19 +86,15 @@ describe('session helper (real request/response cycle)', () => {
       session.setSession({ userId: 'user_1' }),
     );
     const pair = sessionPair(login.response);
-    const tampered = pair.replace(
-      /^session=(.)/,
-      (_, c) => `session=${c === 'A' ? 'B' : 'A'}`,
-    );
+    const tampered = pair.replace(/^session=(.)/, (_, c) => `session=${c === 'A' ? 'B' : 'A'}`);
 
     for (const headers of [
       undefined,
       { cookie: 'theme=dark; other=1' },
       { cookie: tampered },
     ] as const) {
-      const { result } = await runRequest(
-        new Request('http://localhost/me', { headers }),
-        () => session.getSession(),
+      const { result } = await runRequest(new Request('http://localhost/me', { headers }), () =>
+        session.getSession(),
       );
       expect(result).toBeNull();
     }
@@ -163,9 +156,8 @@ describe('session helper (real request/response cycle)', () => {
 
   it('clearSession expires the cookie on the outgoing response', async () => {
     const session = await loadSession('secret-one');
-    const { response } = await runRequest(
-      new Request('http://localhost/logout'),
-      () => session.clearSession(),
+    const { response } = await runRequest(new Request('http://localhost/logout'), () =>
+      session.clearSession(),
     );
     const [cookie] = response.headers.getSetCookie();
     expect(cookie).toMatch(/^session=;/);
@@ -175,13 +167,44 @@ describe('session helper (real request/response cycle)', () => {
   it('missing SESSION_SECRET fails loudly at module init', async () => {
     delete process.env.SESSION_SECRET;
     vi.resetModules();
-    await expect(import('./session')).rejects.toThrow(
-      /SESSION_SECRET is not set/,
-    );
+    await expect(import('./session')).rejects.toThrow(/SESSION_SECRET is not set/);
   });
 
   it('outside a request scope the helpers fail with a directed error', async () => {
     const { getSession } = await loadSession('secret-one');
     await expect(getSession()).rejects.toThrow(/no request event/);
+  });
+});
+
+describe('seal', () => {
+  it('opens what it sealed, and nothing of it shows in the sealed text', async () => {
+    const { seal, unseal } = await loadSession('secret-one');
+    const sealed = await seal('0b6f9a52-3c1d-4e8b-9f2a-7d5e4c3b2a10');
+    expect(sealed).not.toContain('0b6f9a52');
+    expect(atob(sealed.replaceAll('-', '+').replaceAll('_', '/'))).not.toContain('0b6f9a52');
+    expect(await unseal(sealed)).toBe('0b6f9a52-3c1d-4e8b-9f2a-7d5e4c3b2a10');
+  });
+
+  it('seals one value differently each time', async () => {
+    const { seal } = await loadSession('secret-one');
+    expect(await seal('same')).not.toBe(await seal('same'));
+  });
+
+  it('opens nothing altered, foreign or sealed under a dropped secret', async () => {
+    const { seal } = await loadSession('secret-old');
+    const sealed = await seal('valor');
+    const { unseal } = await loadSession('secret-new');
+    expect(await unseal(sealed)).toBeNull();
+    expect(await unseal('não é um selo')).toBeNull();
+    const own = await (await loadSession('secret-new')).seal('valor');
+    const flipped = own[20] === 'A' ? 'B' : 'A';
+    expect(await unseal(own.slice(0, 20) + flipped + own.slice(21))).toBeNull();
+  });
+
+  it("rotation: what the old secret sealed opens under 'new,old'", async () => {
+    const { seal } = await loadSession('secret-old');
+    const sealed = await seal('valor');
+    const { unseal } = await loadSession('secret-new,secret-old');
+    expect(await unseal(sealed)).toBe('valor');
   });
 });

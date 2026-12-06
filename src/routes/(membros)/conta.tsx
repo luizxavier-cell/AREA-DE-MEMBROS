@@ -1,11 +1,13 @@
 import { Title } from '@solidjs/meta';
-import type { RouteDefinition } from '@solidjs/router';
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
-import { Check, Monitor, Moon, Sun, type IconNode } from 'lucide';
+import { useSearchParams, type RouteDefinition } from '@solidjs/router';
+import { For, Match, Show, Switch, createMemo, createSignal, onSettled, untrack } from 'solid-js';
+import { Check, CircleCheck, Monitor, Moon, Sun, type IconNode } from 'lucide';
 
+import { CodeField, ResendButton } from '../../components/code-field';
+import { NewPasswordFields, type NewPasswordErrors } from '../../components/new-password-fields';
 import { PageHeader } from '../../components/site-header';
 import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
+import { Button, buttonVariants } from '../../components/ui/button';
 import {
   Card,
   CardContent,
@@ -14,20 +16,36 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card';
-import { Input, Label, Switch, Textarea } from '../../components/ui/form';
+import { Input, Label, Switch as Toggle } from '../../components/ui/form';
 import { Icon } from '../../components/ui/icon';
-import { Avatar, Separator } from '../../components/ui/misc';
+import { Avatar } from '../../components/ui/misc';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import {
+  CODE_LENGTH,
+  CODE_MESSAGES,
+  LIMIT_MESSAGE,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  deletionDate,
+  newPasswordProblem,
+  type CodeResult,
+} from '../../lib/account';
+import {
+  changePassword,
+  confirmEmailChange,
   getMember,
   getNotificationSettings,
+  requestEmailChange,
   saveNotificationSettings,
-  updateProfile,
+  sendPasswordCode,
+  sendVerificationCode,
+  verifyEmail,
 } from '../../lib/api';
 import { platform } from '../../lib/config';
 import { NOTIFICATION_GROUPS, groupOn, mutedKinds } from '../../lib/notifications';
 import { getThemePreference, setThemePreference, type ThemePreference } from '../../lib/theme';
 import { formatDate } from '../../lib/utils';
+import { paths } from '../../router';
 
 export const route = {
   preload: () => {
@@ -83,205 +101,484 @@ function SavedMessage(props: { show: boolean; children: string }) {
   );
 }
 
+/** A card's buttons: in a row, the main one last; stacked on phones, the main one first. */
+const actions = 'flex-wrap justify-end gap-3 border-t max-sm:flex-col-reverse max-sm:items-stretch';
+
+/** Who the member is on the channel, then their e-mail. */
 function ProfileSection() {
   const member = createMemo(() => getMember());
-  const [saved, setSaved] = createSignal(false);
-
-  const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    await updateProfile({
-      name: String(form.get('nome') ?? '').trim() || member().name,
-      email: String(form.get('email') ?? '').trim() || member().email,
-    });
-    setSaved(true);
-  };
 
   return (
-    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="grid max-w-2xl gap-6">
       <Card>
         <CardHeader>
           <CardTitle>Perfil</CardTitle>
         </CardHeader>
-        <form class="flex flex-col gap-6" onSubmit={submit} onInput={() => setSaved(false)}>
-          <CardContent class="grid gap-6">
-            <div class="flex items-center gap-4">
-              <Avatar
-                name={member().name}
-                src={member().avatarUrl}
-                class="size-16"
-                fallbackClass="bg-primary/10 text-lg text-primary"
-              />
-              <div class="space-y-1.5">
-                <Label
-                  for="foto"
-                  class="cursor-pointer text-primary underline-offset-4 hover:underline"
-                >
-                  Alterar foto
-                </Label>
-                <input id="foto" name="foto" type="file" accept="image/*" class="sr-only" />
-                <p class="text-xs text-muted-foreground">JPG ou PNG, até 2 MB.</p>
-              </div>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div class="grid gap-2">
-                <Label for="nome">Nome completo</Label>
-                <Input
-                  id="nome"
-                  name="nome"
-                  autocomplete="name"
-                  defaultValue={member().name}
-                  required
-                />
-              </div>
-              <div class="grid gap-2">
-                <Label for="email">E-mail</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autocomplete="email"
-                  defaultValue={member().email}
-                  required
-                />
-              </div>
-              <div class="grid gap-2">
-                <Label for="telefone">WhatsApp</Label>
-                <Input
-                  id="telefone"
-                  name="telefone"
-                  type="tel"
-                  autocomplete="tel"
-                  placeholder="(11) 90000-0000"
-                />
-              </div>
-              <div class="grid gap-2">
-                <Label for="cidade">Cidade</Label>
-                <Input
-                  id="cidade"
-                  name="cidade"
-                  autocomplete="address-level2"
-                  placeholder="São Paulo, SP"
-                />
-              </div>
-            </div>
-            <div class="grid gap-2">
-              <Label for="bio">Sobre você</Label>
-              <Textarea
-                id="bio"
-                name="bio"
-                rows={3}
-                placeholder="Conte um pouco sobre você e seus objetivos."
-              />
-            </div>
-          </CardContent>
-          <CardFooter class="justify-end gap-3 border-t">
-            <SavedMessage show={saved()}>Alterações salvas</SavedMessage>
-            <Button type="submit">Salvar alterações</Button>
-          </CardFooter>
-        </form>
-      </Card>
-
-      <Card class="self-start">
-        <CardHeader>
-          <CardTitle>Assinatura</CardTitle>
-          <CardDescription>Seu acesso à área de membros.</CardDescription>
-        </CardHeader>
-        <CardContent class="space-y-3 text-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">Plano</span>
-            <Badge>{member().plan}</Badge>
-          </div>
-          <Separator />
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">Membro desde</span>
-            <span class="font-medium">{formatDate(member().memberSince)}</span>
-          </div>
-          <Separator />
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">Situação</span>
-            <Badge variant="success">Ativa</Badge>
+        <CardContent class="flex items-center gap-4">
+          <Avatar
+            name={member().username}
+            src={member().avatarUrl}
+            class="size-16"
+            fallbackClass="bg-primary/10 text-lg text-primary"
+          />
+          <div class="min-w-0 space-y-1">
+            <p class="truncate text-lg font-semibold">@{member().username}</p>
+            <p class="text-sm text-muted-foreground">
+              Membro desde {formatDate(member().memberSince)}
+            </p>
           </div>
         </CardContent>
       </Card>
+      <EmailCard />
     </div>
   );
 }
 
+/**
+ * The member's e-mail: whether it is confirmed, and the code flows that
+ * confirm it and change it. Unconfirmed, it says from when the API deletes
+ * the account; changing it confirms the new address, and ends the session.
+ * `?email=trocar` (the banner's "Trocar e-mail") opens on the change.
+ */
+function EmailCard() {
+  const member = createMemo(() => getMember());
+  const [params] = useSearchParams<{ email?: string }>();
+  const [step, setStep] = createSignal<
+    'ver' | 'confirmar' | 'trocar' | 'trocar-codigo' | 'trocado'
+  >(untrack(() => (params.email === 'trocar' ? 'trocar' : 'ver')));
+  const [newEmail, setNewEmail] = createSignal('');
+  const [status, setStatus] = createSignal('');
+  const [error, setError] = createSignal('');
+  const [sending, setSending] = createSignal(false);
+
+  const back = (message = '') => {
+    setStatus(message);
+    setError('');
+    setStep('ver');
+  };
+
+  const sendConfirmation = async () => {
+    setStatus('');
+    setError('');
+    setSending(true);
+    const sent = await sendVerificationCode();
+    setSending(false);
+    if (sent === 'enviado') return setStep('confirmar');
+    if (sent === 'limite') return setError(LIMIT_MESSAGE);
+    setStatus('Seu e-mail já está confirmado.');
+  };
+
+  return (
+    <Card id="email">
+      <CardHeader>
+        <CardTitle>E-mail</CardTitle>
+        <CardDescription>Onde você entra e recebe os códigos da sua conta.</CardDescription>
+      </CardHeader>
+      <Switch>
+        <Match when={step() === 'ver'}>
+          <CardContent class="grid gap-3">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="font-medium break-words">{member().email}</span>
+              <Show
+                when={member().emailVerified}
+                fallback={<Badge variant="destructive">Não confirmado</Badge>}
+              >
+                <Badge variant="success">
+                  <Icon icon={CircleCheck} />
+                  Confirmado
+                </Badge>
+              </Show>
+            </div>
+            <Show when={!member().emailVerified}>
+              <p class="text-sm text-muted-foreground">
+                Confirme até{' '}
+                <span class="font-medium text-foreground">
+                  {formatDate(deletionDate(member().memberSince))}
+                </span>
+                : sem a confirmação, a sua conta é apagada nessa data. Cadastrou o e-mail errado?
+                Troque-o: a troca já confirma o novo.
+              </p>
+            </Show>
+            <Show when={error()}>
+              <p class="text-sm text-destructive">{error()}</p>
+            </Show>
+            <SavedMessage show={!!status()}>{status()}</SavedMessage>
+          </CardContent>
+          <CardFooter class={actions}>
+            <Button
+              type="button"
+              variant={member().emailVerified ? 'outline' : 'ghost'}
+              onClick={() => {
+                setStatus('');
+                setError('');
+                setStep('trocar');
+              }}
+            >
+              Trocar e-mail
+            </Button>
+            <Show when={!member().emailVerified}>
+              <Button type="button" disabled={sending()} onClick={sendConfirmation}>
+                {sending() ? 'Enviando…' : 'Enviar código de confirmação'}
+              </Button>
+            </Show>
+          </CardFooter>
+        </Match>
+        <Match when={step() === 'confirmar'}>
+          <CodeForm
+            id="codigo-email"
+            email={member().email}
+            submitLabel="Confirmar e-mail"
+            busyLabel="Confirmando…"
+            onSubmit={verifyEmail}
+            onResend={sendVerificationCode}
+            onDone={() => back('E-mail confirmado')}
+            onCancel={() => back()}
+          />
+        </Match>
+        <Match when={step() === 'trocar'}>
+          <NewEmailForm
+            current={member().email}
+            onSent={(email) => {
+              setNewEmail(email);
+              setStep('trocar-codigo');
+            }}
+            onCancel={() => back()}
+          />
+        </Match>
+        <Match when={step() === 'trocar-codigo'}>
+          <CodeForm
+            id="codigo-troca"
+            email={newEmail()}
+            submitLabel="Trocar e-mail"
+            busyLabel="Trocando…"
+            onSubmit={confirmEmailChange}
+            onResend={() => requestEmailChange(newEmail())}
+            onDone={() => setStep('trocado')}
+            onCancel={() => back()}
+          />
+        </Match>
+        <Match when={step() === 'trocado'}>
+          <CardContent>
+            <p role="status" class="text-sm">
+              E-mail trocado para <span class="font-medium break-words">{newEmail()}</span>. Por
+              segurança, entre de novo com ele.
+            </p>
+          </CardContent>
+          <CardFooter class="justify-end border-t">
+            <a href={String(paths.entrar())} class={buttonVariants()}>
+              Entrar de novo
+            </a>
+          </CardFooter>
+        </Match>
+      </Switch>
+    </Card>
+  );
+}
+
+/**
+ * The code the API e-mailed to an address, checked by `onSubmit`: `feito`
+ * goes on, a refused code says why and empties the field.
+ */
+function CodeForm(props: {
+  id: string;
+  email: string;
+  submitLabel: string;
+  busyLabel: string;
+  onSubmit: (code: string) => Promise<CodeResult>;
+  onResend: () => Promise<string>;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const [code, setCode] = createSignal('');
+  const [error, setError] = createSignal('');
+  const [notice, setNotice] = createSignal('');
+  const [busy, setBusy] = createSignal(false);
+  let field: HTMLInputElement | undefined;
+
+  onSettled(() => {
+    field?.focus();
+  });
+
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault();
+    if (code().length < CODE_LENGTH) {
+      setError(`Digite os ${CODE_LENGTH} dígitos do código.`);
+      field?.focus();
+      return;
+    }
+    setNotice('');
+    setBusy(true);
+    const result = await props.onSubmit(code());
+    setBusy(false);
+    if (result === 'feito') return props.onDone();
+    setError(CODE_MESSAGES[result]);
+    setCode('');
+    field?.focus();
+  };
+
+  const resend = async () => {
+    setError('');
+    setCode('');
+    const sent = await props.onResend();
+    setNotice(sent === 'limite' ? LIMIT_MESSAGE : `Enviamos um novo código para ${props.email}.`);
+    field?.focus();
+  };
+
+  return (
+    <form class="contents" novalidate onSubmit={submit}>
+      <CardContent class="grid gap-4">
+        <p class="text-sm text-muted-foreground">
+          Digite o código de {CODE_LENGTH} dígitos que enviamos para{' '}
+          <span class="font-medium break-words text-foreground">{props.email}</span>. Confira também
+          a caixa de spam.
+        </p>
+        <CodeField
+          ref={field}
+          id={props.id}
+          value={code()}
+          onValueChange={(value) => {
+            setCode(value);
+            setError('');
+          }}
+          error={error()}
+          notice={notice()}
+        />
+      </CardContent>
+      <CardFooter class={actions}>
+        <Button type="button" variant="ghost" onClick={() => props.onCancel()}>
+          Cancelar
+        </Button>
+        <ResendButton onResend={resend} />
+        <Button type="submit" disabled={busy()}>
+          {busy() ? props.busyLabel : props.submitLabel}
+        </Button>
+      </CardFooter>
+    </form>
+  );
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** The address the member's e-mail moves to: the API sends the code there. */
+function NewEmailForm(props: {
+  current: string;
+  onSent: (email: string) => void;
+  onCancel: () => void;
+}) {
+  const [error, setError] = createSignal('');
+  const [busy, setBusy] = createSignal(false);
+  let field: HTMLInputElement | undefined;
+
+  onSettled(() => {
+    field?.focus();
+  });
+
+  const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('novo-email') ?? '').trim();
+    const refuse = (message: string) => {
+      setError(message);
+      field?.focus();
+    };
+    if (!EMAIL_PATTERN.test(email)) return refuse('Informe um e-mail válido.');
+    if (email.toLowerCase() === props.current.toLowerCase()) {
+      return refuse('Esse já é o seu e-mail.');
+    }
+    setBusy(true);
+    const sent = await requestEmailChange(email);
+    setBusy(false);
+    if (sent === 'enviado') return props.onSent(email);
+    if (sent === 'em-uso') return refuse('Outra conta já usa esse e-mail.');
+    if (sent === 'limite') return refuse(LIMIT_MESSAGE);
+    refuse('Informe um e-mail válido.');
+  };
+
+  return (
+    <form class="contents" novalidate onSubmit={submit}>
+      <CardContent class="grid gap-2">
+        <Label for="novo-email">Novo e-mail</Label>
+        <Input
+          ref={field}
+          id="novo-email"
+          name="novo-email"
+          type="email"
+          autocomplete="email"
+          placeholder="voce@email.com"
+          aria-invalid={error() ? 'true' : undefined}
+          aria-describedby="novo-email-ajuda"
+          required
+        />
+        <p
+          id="novo-email-ajuda"
+          class={error() ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+        >
+          {error() ||
+            'Enviaremos um código para o novo e-mail. Depois da troca, você entra de novo com ele.'}
+        </p>
+      </CardContent>
+      <CardFooter class={actions}>
+        <Button type="button" variant="ghost" onClick={() => props.onCancel()}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={busy()}>
+          {busy() ? 'Enviando…' : 'Enviar código'}
+        </Button>
+      </CardFooter>
+    </form>
+  );
+}
+
+/**
+ * The password changes with a code e-mailed to the member (the API checks
+ * no current password): first the code is sent, then it comes back with
+ * the new password. The member stays signed in.
+ */
 function SecuritySection() {
+  const member = createMemo(() => getMember());
+  const [step, setStep] = createSignal<'inicio' | 'codigo'>('inicio');
   const [error, setError] = createSignal('');
   const [saved, setSaved] = createSignal(false);
+  const [sending, setSending] = createSignal(false);
 
-  const submit = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const next = String(form.get('nova') ?? '');
-    if (next.length < 8) return setError('A nova senha precisa ter pelo menos 8 caracteres.');
-    if (next !== String(form.get('confirmacao') ?? '')) return setError('As senhas não conferem.');
+  const send = async () => {
     setError('');
-    setSaved(true);
-    event.currentTarget.reset();
+    setSaved(false);
+    setSending(true);
+    const sent = await sendPasswordCode();
+    setSending(false);
+    if (sent === 'limite') return setError(LIMIT_MESSAGE);
+    setStep('codigo');
   };
 
   return (
     <Card class="max-w-2xl">
       <CardHeader>
         <CardTitle>Alterar senha</CardTitle>
-        <CardDescription>Use pelo menos 8 caracteres, misturando letras e números.</CardDescription>
+        <CardDescription>
+          <Show
+            when={step() === 'codigo'}
+            fallback={
+              <>
+                Enviaremos um código de {CODE_LENGTH} dígitos para{' '}
+                <span class="break-words">{member().email}</span> e, com ele, você cria a nova
+                senha.
+              </>
+            }
+          >
+            Digite o código que enviamos para <span class="break-words">{member().email}</span>{' '}
+            (confira também a caixa de spam) e a nova senha.
+          </Show>
+        </CardDescription>
       </CardHeader>
-      <form
-        class="flex flex-col gap-6"
-        onSubmit={submit}
-        onInput={() => setSaved(false)}
-        novalidate
+      <Show
+        when={step() === 'codigo'}
+        fallback={
+          <CardFooter class={actions}>
+            <Show when={error()}>
+              <p class="mr-auto text-sm text-destructive">{error()}</p>
+            </Show>
+            <SavedMessage show={saved()}>Senha atualizada</SavedMessage>
+            <Button type="button" disabled={sending()} onClick={send}>
+              {sending() ? 'Enviando…' : 'Enviar código'}
+            </Button>
+          </CardFooter>
+        }
       >
-        <CardContent class="grid gap-4">
-          <div class="grid gap-2">
-            <Label for="atual">Senha atual</Label>
-            <Input
-              id="atual"
-              name="atual"
-              type="password"
-              autocomplete="current-password"
-              required
-            />
-          </div>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="grid gap-2">
-              <Label for="nova">Nova senha</Label>
-              <Input
-                id="nova"
-                name="nova"
-                type="password"
-                autocomplete="new-password"
-                aria-invalid={error() ? 'true' : undefined}
-                aria-describedby="erro-senha"
-                required
-              />
-            </div>
-            <div class="grid gap-2">
-              <Label for="confirmacao">Confirmar nova senha</Label>
-              <Input
-                id="confirmacao"
-                name="confirmacao"
-                type="password"
-                autocomplete="new-password"
-                aria-invalid={error() ? 'true' : undefined}
-                aria-describedby="erro-senha"
-                required
-              />
-            </div>
-          </div>
-          <p id="erro-senha" role="alert" class="min-h-5 text-sm text-destructive">
-            {error()}
-          </p>
-        </CardContent>
-        <CardFooter class="justify-end gap-3 border-t">
-          <SavedMessage show={saved()}>Senha atualizada</SavedMessage>
-          <Button type="submit">Atualizar senha</Button>
-        </CardFooter>
-      </form>
+        <PasswordCodeForm
+          email={member().email}
+          onDone={() => {
+            setStep('inicio');
+            setSaved(true);
+          }}
+          onCancel={() => setStep('inicio')}
+        />
+      </Show>
     </Card>
+  );
+}
+
+function PasswordCodeForm(props: { email: string; onDone: () => void; onCancel: () => void }) {
+  const [code, setCode] = createSignal('');
+  const [errors, setErrors] = createSignal<NewPasswordErrors & { code?: string }>({});
+  const [notice, setNotice] = createSignal('');
+  const [busy, setBusy] = createSignal(false);
+  let field: HTMLInputElement | undefined;
+
+  onSettled(() => {
+    field?.focus();
+  });
+
+  const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const password = String(data.get('nova') ?? '');
+    const focus = (selector: string) => form.querySelector<HTMLInputElement>(selector)?.focus();
+
+    if (code().length < CODE_LENGTH) {
+      setErrors({ code: `Digite os ${CODE_LENGTH} dígitos do código.` });
+      field?.focus();
+      return;
+    }
+    const problem = newPasswordProblem(password, String(data.get('confirmacao') ?? ''));
+    if (problem) {
+      setErrors({ [problem.field]: problem.message });
+      focus(problem.field === 'password' ? '#nova' : '#confirmacao');
+      return;
+    }
+
+    setErrors({});
+    setNotice('');
+    setBusy(true);
+    const result = await changePassword(code(), password);
+    setBusy(false);
+    if (result === 'feito') return props.onDone();
+    if (result === 'senha') {
+      setErrors({ password: `Use de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres.` });
+      focus('#nova');
+      return;
+    }
+    setErrors({ code: CODE_MESSAGES[result] });
+    setCode('');
+    field?.focus();
+  };
+
+  const resend = async () => {
+    setErrors({});
+    setCode('');
+    const sent = await sendPasswordCode();
+    setNotice(sent === 'limite' ? LIMIT_MESSAGE : `Enviamos um novo código para ${props.email}.`);
+    field?.focus();
+  };
+
+  return (
+    <form class="contents" novalidate onSubmit={submit}>
+      <CardContent class="grid gap-5">
+        <CodeField
+          ref={field}
+          id="codigo-senha"
+          value={code()}
+          onValueChange={(value) => {
+            setCode(value);
+            setErrors((current) => ({ ...current, code: undefined }));
+          }}
+          error={errors().code}
+          notice={notice()}
+        />
+        <div class="grid gap-4 sm:grid-cols-2">
+          <NewPasswordFields email={props.email} errors={errors()} />
+        </div>
+      </CardContent>
+      <CardFooter class={actions}>
+        <Button type="button" variant="ghost" onClick={() => props.onCancel()}>
+          Cancelar
+        </Button>
+        <ResendButton onResend={resend} />
+        <Button type="submit" disabled={busy()}>
+          {busy() ? 'Salvando…' : 'Atualizar senha'}
+        </Button>
+      </CardFooter>
+    </form>
   );
 }
 
@@ -323,7 +620,7 @@ function NotificationsSection() {
                     {group.description}
                   </p>
                 </div>
-                <Switch
+                <Toggle
                   id={`notif-${group.id}`}
                   name={group.id}
                   aria-describedby={`notif-${group.id}-desc`}

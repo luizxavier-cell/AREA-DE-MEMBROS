@@ -69,6 +69,77 @@ export function signedCookie(name: string, options: { maxAge: number; path?: str
 
 const cookie = signedCookie('session', { maxAge: MAX_AGE });
 
+const text = new TextEncoder();
+
+/**
+ * The AES-GCM keys `seal` and `unseal` use, one per secret in the same
+ * order: each derived from its secret with HKDF, so it is never the key
+ * that signs.
+ */
+const sealKeys = Promise.all(
+  secrets.map(async (secret) => {
+    const base = await crypto.subtle.importKey('raw', text.encode(secret), 'HKDF', false, [
+      'deriveKey',
+    ]);
+    return crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: text.encode('sealed cookie') },
+      base,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt'],
+    );
+  }),
+);
+
+const IV_BYTES = 12;
+
+const toBase64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+
+const fromBase64url = (value: string) =>
+  Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (char) =>
+    char.charCodeAt(0),
+  );
+
+/**
+ * Encrypts a value for a cookie whose content the visitor must not read
+ * (a signed cookie only keeps it from being changed): AES-GCM under the
+ * newest secret, a fresh IV each time, so two seals of one value differ.
+ */
+export async function seal(value: string): Promise<string> {
+  const [key] = await sealKeys;
+  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key!, text.encode(value));
+  const bytes = new Uint8Array(IV_BYTES + sealed.byteLength);
+  bytes.set(iv);
+  bytes.set(new Uint8Array(sealed), IV_BYTES);
+  return toBase64url(bytes);
+}
+
+/** What `seal` sealed, or null when no secret in the list sealed it or it was altered. */
+export async function unseal(sealed: string): Promise<string | null> {
+  let bytes: Uint8Array;
+  try {
+    bytes = fromBase64url(sealed);
+  } catch {
+    return null;
+  }
+  const iv = bytes.slice(0, IV_BYTES);
+  const data = bytes.slice(IV_BYTES);
+  for (const key of await sealKeys) {
+    try {
+      const opened = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+      return new TextDecoder().decode(opened);
+    } catch {
+      // Another secret's, altered, or not a seal at all: try the next one.
+    }
+  }
+  return null;
+}
+
 function event(): RequestEvent & { response: ResponseStub } {
   const e = getRequestEvent();
   if (!e) {

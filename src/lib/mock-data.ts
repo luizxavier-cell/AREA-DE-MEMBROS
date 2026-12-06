@@ -6,7 +6,6 @@ import type {
   Faq,
   Lesson,
   LessonKind,
-  LiveEvent,
   MemberNotification,
   Notice,
   Material,
@@ -42,10 +41,10 @@ const xlsx = (name: string, size: string): Material => ({ name, format: 'XLSX', 
 const zip = (name: string, size: string): Material => ({ name, format: 'ZIP', size, href: '#' });
 
 export const member: Member = {
-  name: 'Ana Beatriz Souza',
+  username: 'ana.souza',
   email: 'ana.souza@email.com',
-  plan: 'Plano Anual',
-  memberSince: '2026-03-14',
+  emailVerified: true,
+  memberSince: '2026-03-14T10:00:00-03:00',
 };
 
 /**
@@ -63,7 +62,8 @@ export const mentorBio =
 /** Prototype values: any other password signs in, any other code is rejected. */
 export const mockAuth = {
   wrongPassword: 'senha-errada',
-  resetCode: '123456',
+  /** The code every e-mailed code is: to reset the password, confirm or change the e-mail. */
+  code: '123456',
   /** A username another member already has. */
   takenUsername: 'ana.souza',
   /** An e-mail another account of the channel already has. */
@@ -494,22 +494,8 @@ export function initialProgress(): Progress {
   };
 }
 
-export const nextLive: LiveEvent = {
-  id: 'mentoria-11',
-  title: 'Mentoria #11 — Metas para 2027',
-  startsAt: '2026-11-18T20:00:00-03:00',
-  durationMin: 90,
-  host: 'Luiz Xavier',
-  joinUrl: '#',
-};
-
 /** The Creator's notices to the member (the Avisos page), newest first. */
 export const notices: Notice[] = [
-  {
-    id: 'aviso-4',
-    text: 'Bom dia! A gravação da mentoria de ontem já está no curso Mentorias ao Vivo. Assistam até o fim: no último bloco eu mostro a conta que separa campanha boa de campanha cara. 🚀',
-    sentAt: '2026-11-19T09:12:00-03:00',
-  },
   {
     id: 'aviso-3',
     text: 'Hoje às 20h tem mentoria ao vivo: metas para 2027 e como planejar o orçamento de TikTok Ads e Meta Ads para o primeiro trimestre.\n\nTraga suas dúvidas!',
@@ -567,28 +553,13 @@ export const notifications: MemberNotification[] = [
 
 export const faqs: Faq[] = [
   {
-    question: 'Por quanto tempo terei acesso aos cursos?',
-    answer:
-      'Enquanto o seu plano estiver ativo. No Plano Anual o acesso é renovado automaticamente a cada 12 meses — você pode conferir a data em Minha conta.',
-  },
-  {
     question: 'Posso assistir às aulas pelo celular?',
     answer:
       'Sim. A plataforma funciona em qualquer navegador, no computador, tablet ou celular, e o seu progresso é sincronizado entre os dispositivos.',
   },
   {
-    question: 'Perdi uma mentoria ao vivo. E agora?',
-    answer:
-      'Todas as mentorias são gravadas e publicadas no curso Mentorias ao Vivo em até 48 horas após o encontro.',
-  },
-  {
     question: 'Por que alguns módulos aparecem bloqueados?',
     answer:
       'Alguns conteúdos são liberados de forma programada para você avançar no ritmo certo. A data de liberação aparece ao lado do módulo.',
-  },
-  {
-    question: 'Como altero meu e-mail ou senha?',
-    answer:
-      'Acesse Minha conta, no menu do seu perfil. Lá você pode atualizar seus dados e sua senha.',
   },
 ];

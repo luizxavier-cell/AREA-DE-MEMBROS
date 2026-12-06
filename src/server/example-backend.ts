@@ -12,6 +12,13 @@
 import { revalidate as revalidateQuery } from '@solidjs/router';
 import { isServer, respond } from '@solidjs/web';
 
+import type {
+  CodeResult,
+  CodeSent,
+  EmailChangeSent,
+  PasswordResult,
+  VerificationSent,
+} from '../lib/account';
 import { platform } from '../lib/config';
 import * as data from '../lib/mock-data';
 import { lessonKey } from '../lib/progress';
@@ -20,6 +27,7 @@ import { NOTIFICATION_GROUPS } from '../lib/notifications';
 import type {
   Course,
   Hub,
+  Member,
   MemberNotification,
   Notice,
   NotificationSettings,
@@ -29,6 +37,9 @@ import type {
 import { usernameProblem } from '../lib/username';
 import type { GoogleSignIn, SignUpErrors, UsernameResult } from './backend';
 
+let member: Member = structuredClone(data.member);
+/** The address an e-mail change sent its code to. */
+let pendingEmail: string | null = null;
 let progress = data.initialProgress();
 let courses: Course[] = structuredClone(data.courses);
 let photoUrl: string | null = data.creatorPhoto;
@@ -71,6 +82,73 @@ export function seedCourses(next: Course[] = data.courses) {
 export function seedCreatorPhoto(next: string | null = data.creatorPhoto) {
   photoUrl = next;
   revalidate('creator-photo');
+}
+
+/**
+ * Swaps the member's account, e.g. one whose e-mail is not confirmed yet.
+ * No argument restores the example member.
+ */
+export function seedMember(next: Member = data.member) {
+  member = clone(next);
+  pendingEmail = null;
+  revalidate('member');
+}
+
+export async function readMember(): Promise<Member> {
+  return clone(member);
+}
+
+const rightCode = (code: string) => code === data.mockAuth.code;
+
+/** No e-mail is sent: every code is `mockAuth.code`. */
+export async function requestPasswordReset(_email: string): Promise<CodeSent> {
+  await wait(400);
+  return 'enviado';
+}
+
+export async function resetPassword(code: string, _password: string): Promise<PasswordResult> {
+  await wait(400);
+  return rightCode(code) ? 'feito' : 'codigo';
+}
+
+export async function sendPasswordCode(): Promise<CodeSent> {
+  await wait(400);
+  return 'enviado';
+}
+
+export async function changePassword(code: string, _password: string): Promise<PasswordResult> {
+  await wait(400);
+  return rightCode(code) ? 'feito' : 'codigo';
+}
+
+export async function sendVerificationCode(): Promise<VerificationSent> {
+  await wait(400);
+  return member.emailVerified ? 'confirmado' : 'enviado';
+}
+
+export async function verifyEmail(code: string): Promise<CodeResult> {
+  await wait(400);
+  if (!rightCode(code)) return 'codigo';
+  member = { ...member, emailVerified: true };
+  revalidate('member');
+  return 'feito';
+}
+
+/** Any address but `mockAuth.takenEmail` (the member's own) takes the code. */
+export async function requestEmailChange(email: string): Promise<EmailChangeSent> {
+  await wait(400);
+  if (email === data.mockAuth.takenEmail || email === member.email) return 'em-uso';
+  pendingEmail = email;
+  return 'enviado';
+}
+
+/** Moves the e-mail at once; the example data has no session to end. */
+export async function confirmEmailChange(code: string): Promise<CodeResult> {
+  await wait(400);
+  if (!pendingEmail || !rightCode(code)) return 'codigo';
+  member = { ...member, email: pendingEmail, emailVerified: true };
+  pendingEmail = null;
+  return 'feito';
 }
 
 export async function creatorPhotoUrl(): Promise<string | null> {

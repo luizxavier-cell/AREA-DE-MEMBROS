@@ -3,7 +3,7 @@
  * the request event, the session cookie, and the response it ends up on.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { commitEventResponse, createRequestEvent } from '@solidjs/web';
+import { commitEventResponse, createRequestEvent, isResponseEnvelope } from '@solidjs/web';
 import { provideRequestEvent } from '@solidjs/web/storage';
 
 const CHANNEL = '6f1c1f3e-8f0a-4c55-9d43-2b8f6f0c0a11';
@@ -48,6 +48,8 @@ async function run<T>(request: Request, handler: () => Promise<T>) {
     } catch (error) {
       thrown = error;
     }
+    // What a respond() envelope carries is what the page receives.
+    if (isResponseEnvelope(result)) result = result.value as T;
     return { result, thrown, response: commitEventResponse(new Response('ok'), event) };
   });
 }
@@ -771,5 +773,223 @@ describe('notifications', () => {
       '/cursos/t1/aulas/v1',
     );
     expect((await run(request(), () => backend.lessonHref('v2'))).result).toBeNull();
+  });
+});
+
+describe('account', () => {
+  const ME = {
+    id: '0b6f9a52-3c1d-4e8b-9f2a-7d5e4c3b2a10',
+    creator_channel_id: CHANNEL,
+    email: 'ana@email.com',
+    username: 'ana.souza',
+    verified_mail: false,
+    profile_asset: { color: '#7c3aed', initial: 'A' },
+    created_at: '2026-11-28T13:00:00Z',
+  };
+  const body = (call: Call) => JSON.parse(String(call.init.body));
+  const cookieNamed = (response: Response, name: string) =>
+    response.headers
+      .getSetCookie()
+      .find((line) => line.startsWith(`${name}=`))
+      ?.split(';')[0];
+
+  it("reads the member's own account", async () => {
+    const cookie = await signedInCookie();
+    calls = [];
+    answer = () => json(ME);
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.readMember(),
+    );
+    expect(result).toEqual({
+      username: 'ana.souza',
+      email: 'ana@email.com',
+      emailVerified: false,
+      memberSince: '2026-11-28T13:00:00Z',
+    });
+    expect(calls[0].url.pathname).toBe('/domain_users/me');
+    expect(header(calls[0], 'authorization')).toBe('Bearer access-1');
+  });
+
+  describe('password reset', () => {
+    async function requestReset(status = 200) {
+      const backend = await import('./backend');
+      answer = () =>
+        status === 200
+          ? json({ domain_user_id: ME.id })
+          : json({ errors: { email: ['not in the system'] } }, status);
+      return run(new Request('http://localhost/_server'), () =>
+        backend.requestPasswordReset('ana@email.com'),
+      );
+    }
+
+    async function reset(cookie: string | undefined, code = '482913') {
+      const backend = await import('./backend');
+      return run(
+        new Request('http://localhost/_server', { headers: cookie ? { cookie } : {} }),
+        () => backend.resetPassword(code, 'nova-senha-123'),
+      );
+    }
+
+    it('asks the API, as a visitor, to e-mail a code to the account of the channel', async () => {
+      const { result, response } = await requestReset();
+      expect(result).toBe('enviado');
+      expect(calls[0].url.pathname).toBe('/domain_users/auth/request_reset_password');
+      expect(calls[0].init.method).toBe('POST');
+      expect(body(calls[0])).toEqual({
+        reset_password: { creator_channel_id: CHANNEL, email: 'ana@email.com' },
+      });
+      expect(header(calls[0], 'authorization')).toBeNull();
+
+      const cookie = cookieNamed(response, 'password_reset');
+      expect(cookie).toBeDefined();
+      expect(decodeURIComponent(cookie!)).not.toContain(ME.id);
+      expect(atob(decodeURIComponent(cookie!.split('=')[1]!).split('.')[0]!)).not.toContain(ME.id);
+    });
+
+    it('sets the new password of the account the code went to, and forgets it', async () => {
+      const cookie = cookieNamed((await requestReset()).response, 'password_reset');
+      calls = [];
+      answer = () => new Response(null, { status: 200 });
+
+      const { result, response } = await reset(cookie);
+      expect(result).toBe('feito');
+      expect(calls[0].url.pathname).toBe(`/domain_users/auth/${ME.id}/reset_password`);
+      expect(calls[0].init.method).toBe('PUT');
+      expect(body(calls[0])).toEqual({
+        reset_password: {
+          token: '482913',
+          password: 'nova-senha-123',
+          password_confirmation: 'nova-senha-123',
+        },
+      });
+      expect(
+        response.headers.getSetCookie().find((line) => line.startsWith('password_reset=')),
+      ).toMatch(/Max-Age=0/i);
+    });
+
+    it('answers the same for an e-mail no account has, and no code then works', async () => {
+      const { result, response } = await requestReset(404);
+      expect(result).toBe('enviado');
+      const cookie = cookieNamed(response, 'password_reset');
+      expect(cookie).toBeDefined();
+
+      calls = [];
+      answer = () => json({ message: 'Not found' }, 404);
+      expect((await reset(cookie)).result).toBe('codigo');
+      expect(calls[0].url.pathname).not.toContain(ME.id);
+    });
+
+    it('says when the API holds new codes back', async () => {
+      const { result, response } = await requestReset(429);
+      expect(result).toBe('limite');
+      expect(cookieNamed(response, 'password_reset')).toBeUndefined();
+    });
+
+    it('refuses a code without a reset under way, asking the API nothing', async () => {
+      expect((await reset(undefined)).result).toBe('codigo');
+      expect(calls).toEqual([]);
+    });
+
+    it('tells a code out of tries from a wrong one', async () => {
+      const cookie = cookieNamed((await requestReset()).response, 'password_reset');
+      answer = () => json({ errors: { token: ['too many attempts'] } }, 400);
+      expect((await reset(cookie)).result).toBe('tentativas');
+      answer = () => json({ errors: { token: ['Invalid token'] } }, 400);
+      expect((await reset(cookie)).result).toBe('codigo');
+    });
+  });
+
+  it('changes the password with an e-mailed code, and signs back in with it', async () => {
+    const cookie = await signedInCookie();
+    const backend = await import('./backend');
+    const request = () => new Request('http://localhost/_server', { headers: { cookie } });
+
+    calls = [];
+    answer = (url) =>
+      url.pathname === '/domain_users/me' ? json(ME) : json({ domain_user_id: ME.id });
+    expect((await run(request(), () => backend.sendPasswordCode())).result).toBe('enviado');
+    expect(body(calls[1])).toEqual({
+      reset_password: { creator_channel_id: CHANNEL, email: 'ana@email.com' },
+    });
+
+    calls = [];
+    answer = (url) => {
+      if (url.pathname === '/domain_users/me') return json(ME);
+      if (url.pathname === '/domain_users/sign_ins') {
+        return json({
+          domain_user: { id: ME.id, username: 'ana.souza' },
+          tokens: { ...tokens, access_token: 'access-2' },
+        });
+      }
+      return new Response(null, { status: 200 });
+    };
+    const { result, response } = await run(request(), () =>
+      backend.changePassword('482913', 'nova-senha-123'),
+    );
+    expect(result).toBe('feito');
+    expect(calls.map((call) => call.url.pathname)).toEqual([
+      '/domain_users/me',
+      `/domain_users/auth/${ME.id}/reset_password`,
+      '/domain_users/sign_ins',
+    ]);
+    expect(body(calls[2]).domain_user).toMatchObject({
+      email: 'ana@email.com',
+      password: 'nova-senha-123',
+    });
+    expect(cookieNamed(response, 'session')).toBeDefined();
+  });
+
+  it('confirms the e-mail with the code the API sent', async () => {
+    const cookie = await signedInCookie();
+    const backend = await import('./backend');
+    const request = () => new Request('http://localhost/_server', { headers: { cookie } });
+
+    calls = [];
+    answer = () => new Response(null, { status: 200 });
+    expect((await run(request(), () => backend.sendVerificationCode())).result).toBe('enviado');
+    expect(calls[0].url.pathname).toBe('/domain_users/verify_email');
+    expect(calls[0].init.method).toBe('POST');
+
+    answer = () => json({ message: 'email already verified' }, 409);
+    expect((await run(request(), () => backend.sendVerificationCode())).result).toBe('confirmado');
+
+    calls = [];
+    answer = () => new Response(null, { status: 204 });
+    expect((await run(request(), () => backend.verifyEmail('482913'))).result).toBe('feito');
+    expect(calls[0].init.method).toBe('PUT');
+    expect(body(calls[0])).toEqual({ verify_email: { token: '482913' } });
+
+    answer = () => json({ errors: { token: ['Expired token'] } }, 400);
+    expect((await run(request(), () => backend.verifyEmail('482913'))).result).toBe('codigo');
+  });
+
+  it('moves the e-mail to a new address with its code, ending the session', async () => {
+    const cookie = await signedInCookie();
+    const backend = await import('./backend');
+    const request = () => new Request('http://localhost/_server', { headers: { cookie } });
+
+    calls = [];
+    answer = () => new Response(null, { status: 200 });
+    const sent = await run(request(), () => backend.requestEmailChange('ana.nova@email.com'));
+    expect(sent.result).toBe('enviado');
+    expect(calls[0].url.pathname).toBe('/domain_users/change_email');
+    expect(body(calls[0])).toEqual({ request_change_email: { new_email: 'ana.nova@email.com' } });
+
+    answer = () => json({ errors: { new_email: ['is already in use'] } }, 400);
+    expect((await run(request(), () => backend.requestEmailChange('x@email.com'))).result).toBe(
+      'em-uso',
+    );
+
+    calls = [];
+    answer = () => new Response(null, { status: 200 });
+    const { result, response } = await run(request(), () => backend.confirmEmailChange('482913'));
+    expect(result).toBe('feito');
+    expect(calls[0].init.method).toBe('PUT');
+    expect(body(calls[0])).toEqual({ process_change_email: { token: '482913' } });
+    expect(response.headers.getSetCookie().find((line) => line.startsWith('session='))).toMatch(
+      /Max-Age=0/i,
+    );
   });
 });

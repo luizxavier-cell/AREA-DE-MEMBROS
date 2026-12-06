@@ -2,17 +2,12 @@ import { revalidate, type RouteDefinition } from '@solidjs/router';
 import { Loading, onSettled, type ParentProps } from 'solid-js';
 
 import { DesktopSidebar } from '../components/desktop-sidebar';
+import { UnconfirmedEmailBanner } from '../components/email-banner';
 import { MobileTabBar } from '../components/mobile-tab-bar';
 import { PageSkeleton } from '../components/page-skeleton';
 import { SiteFooter } from '../components/site-footer';
 import { SiteHeader } from '../components/site-header';
-import {
-  getMember,
-  getNextLive,
-  getNotifications,
-  getUnreadNotices,
-  getUnreadNotifications,
-} from '../lib/api';
+import { getMember, getNotifications, getUnreadNotices, getUnreadNotifications } from '../lib/api';
 
 /** How often the bell's and the Avisos link's counts are read again while the page is in view. */
 const COUNTS_EVERY_MS = 60_000;
@@ -24,7 +19,6 @@ const COUNTS_EVERY_MS = 60_000;
 export const route = {
   preload: () => {
     void getMember();
-    void getNextLive();
     void getNotifications();
     void getUnreadNotifications();
     void getUnreadNotices();
@@ -49,6 +43,7 @@ export default function MembersLayout(props: ParentProps) {
       <DesktopSidebar />
       <SiteHeader />
       <main class="flex flex-1 flex-col pb-16">
+        <UnconfirmedEmailBanner />
         <Loading fallback={<PageSkeleton />}>{props.children}</Loading>
       </main>
       <SiteFooter

@@ -4,30 +4,37 @@ import type { ParentProps } from 'solid-js';
 import { ArrowLeft, CircleCheck, LoaderCircle } from 'lucide';
 
 import { AuthLayout } from '../components/auth-layout';
+import { CodeField, ResendButton } from '../components/code-field';
 import { Button, buttonVariants } from '../components/ui/button';
+import { NewPasswordFields, type NewPasswordErrors } from '../components/new-password-fields';
 import { Input, Label } from '../components/ui/form';
 import { Icon } from '../components/ui/icon';
-import { OtpInput } from '../components/ui/otp-input';
-import { PasswordInput } from '../components/ui/password-input';
-import { requestPasswordReset, resetPassword, verifyResetCode } from '../lib/api';
+import {
+  CODE_LENGTH,
+  CODE_MESSAGES,
+  LIMIT_MESSAGE,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  newPasswordProblem,
+} from '../lib/account';
+import { requestPasswordReset, resetPassword } from '../lib/api';
 import { platform } from '../lib/config';
 import { cn } from '../lib/utils';
 import { paths } from '../router';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const CODE_LENGTH = 6;
-const RESEND_COOLDOWN_SEC = 60;
 
 type FormSubmit = SubmitEvent & { currentTarget: HTMLFormElement };
 
 /**
- * Password reset by one-time code: e-mail, then the code received there,
- * then the new password. Nothing in the e-mail is a clickable link.
+ * Password reset by one-time code: the e-mail, then the code received there
+ * together with the new password (the API checks the code only when it
+ * sets the password, and uses it up then). Nothing in the e-mail is a
+ * clickable link.
  */
 export default function RecoverPage() {
-  const [step, setStep] = createSignal<'email' | 'codigo' | 'senha' | 'pronto'>('email');
+  const [step, setStep] = createSignal<'email' | 'codigo' | 'pronto'>('email');
   const [email, setEmail] = createSignal('');
-  const [code, setCode] = createSignal('');
 
   return (
     <AuthLayout>
@@ -45,15 +52,9 @@ export default function RecoverPage() {
         <Match when={step() === 'codigo'}>
           <CodeStep
             email={email()}
-            onVerified={(verified) => {
-              setCode(verified);
-              setStep('senha');
-            }}
+            onDone={() => setStep('pronto')}
             onChangeEmail={() => setStep('email')}
           />
-        </Match>
-        <Match when={step() === 'senha'}>
-          <PasswordStep email={email()} code={code()} onDone={() => setStep('pronto')} />
         </Match>
         <Match when={step() === 'pronto'}>
           <DoneStep />
@@ -107,8 +108,9 @@ function EmailStep(props: { email: string; onSent: (email: string) => void }) {
     }
     setError('');
     setSubmitting(true);
-    await requestPasswordReset(address);
+    const sent = await requestPasswordReset(address);
     setSubmitting(false);
+    if (sent === 'limite') return setError(LIMIT_MESSAGE);
     props.onSent(address);
   };
 
@@ -145,110 +147,10 @@ function EmailStep(props: { email: string; onSent: (email: string) => void }) {
   );
 }
 
-function CodeStep(props: {
-  email: string;
-  onVerified: (code: string) => void;
-  onChangeEmail: () => void;
-}) {
+function CodeStep(props: { email: string; onDone: () => void; onChangeEmail: () => void }) {
   const [code, setCode] = createSignal('');
-  const [error, setError] = createSignal('');
+  const [errors, setErrors] = createSignal<NewPasswordErrors & { code?: string }>({});
   const [notice, setNotice] = createSignal('');
-  const [submitting, setSubmitting] = createSignal(false);
-  const [cooldown, setCooldown] = createSignal(RESEND_COOLDOWN_SEC);
-  let field: HTMLInputElement | undefined;
-
-  onSettled(() => {
-    field?.focus();
-    const timer = setInterval(() => setCooldown((left) => Math.max(0, left - 1)), 1000);
-    return () => clearInterval(timer);
-  });
-
-  const submit = async (event: FormSubmit) => {
-    event.preventDefault();
-    const typed = code();
-    if (typed.length < CODE_LENGTH) {
-      setError(`Digite os ${CODE_LENGTH} dígitos do código.`);
-      field?.focus();
-      return;
-    }
-    setError('');
-    setNotice('');
-    setSubmitting(true);
-    const valid = await verifyResetCode(props.email, typed);
-    setSubmitting(false);
-    if (!valid) {
-      setError('Código incorreto ou expirado. Confira o e-mail ou peça um novo código.');
-      setCode('');
-      field?.focus();
-      return;
-    }
-    props.onVerified(typed);
-  };
-
-  const resend = async () => {
-    setError('');
-    setCode('');
-    setCooldown(RESEND_COOLDOWN_SEC);
-    await requestPasswordReset(props.email);
-    setNotice('Enviamos um novo código para o seu e-mail.');
-    field?.focus();
-  };
-
-  return (
-    <form class="flex flex-col gap-6" novalidate onSubmit={submit}>
-      <StepHeading title="Digite o código">
-        Se existir uma conta para <span class="font-medium text-foreground">{props.email}</span>,
-        você receberá um código de {CODE_LENGTH} dígitos em alguns minutos. Confira também a caixa
-        de spam.
-      </StepHeading>
-      <div class="grid gap-2">
-        <Label for="codigo">Código de verificação</Label>
-        <OtpInput
-          ref={field}
-          id="codigo"
-          name="codigo"
-          length={CODE_LENGTH}
-          value={code()}
-          onValueChange={(value) => {
-            setCode(value);
-            setError('');
-          }}
-          aria-invalid={error() ? 'true' : undefined}
-          aria-describedby={error() ? 'codigo-erro' : undefined}
-          required
-        />
-        <Show when={error()}>
-          <p id="codigo-erro" class="text-sm text-destructive">
-            {error()}
-          </p>
-        </Show>
-        <p role="status" class="text-sm text-muted-foreground empty:hidden">
-          {notice()}
-        </p>
-      </div>
-      <SubmitButton busy={submitting()} busyLabel="Verificando…">
-        Verificar código
-      </SubmitButton>
-      <div class="grid gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          class="w-full"
-          disabled={cooldown() > 0}
-          onClick={resend}
-        >
-          {cooldown() > 0 ? `Reenviar código em ${cooldown()}s` : 'Reenviar código'}
-        </Button>
-        <Button type="button" variant="ghost" class="w-full" onClick={() => props.onChangeEmail()}>
-          Usar outro e-mail
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function PasswordStep(props: { email: string; code: string; onDone: () => void }) {
-  const [errors, setErrors] = createSignal<{ password?: string; confirmation?: string }>({});
   const [submitting, setSubmitting] = createSignal(false);
   let field: HTMLInputElement | undefined;
 
@@ -262,70 +164,74 @@ function PasswordStep(props: { email: string; code: string; onDone: () => void }
     const data = new FormData(form);
     const password = String(data.get('nova') ?? '');
 
-    if (password.length < 8) {
-      setErrors({ password: 'A nova senha precisa ter pelo menos 8 caracteres.' });
-      form.querySelector<HTMLInputElement>('#nova')?.focus();
+    if (code().length < CODE_LENGTH) {
+      setErrors({ code: `Digite os ${CODE_LENGTH} dígitos do código.` });
+      field?.focus();
       return;
     }
-    if (password !== String(data.get('confirmacao') ?? '')) {
-      setErrors({ confirmation: 'As senhas não conferem.' });
-      form.querySelector<HTMLInputElement>('#confirmacao')?.focus();
+    const problem = newPasswordProblem(password, String(data.get('confirmacao') ?? ''));
+    if (problem) {
+      setErrors({ [problem.field]: problem.message });
+      form
+        .querySelector<HTMLInputElement>(problem.field === 'password' ? '#nova' : '#confirmacao')
+        ?.focus();
       return;
     }
 
     setErrors({});
+    setNotice('');
     setSubmitting(true);
-    await resetPassword(props.email, props.code, password);
+    const result = await resetPassword(code(), password);
     setSubmitting(false);
-    props.onDone();
+    if (result === 'feito') return props.onDone();
+    if (result === 'senha') {
+      setErrors({ password: `Use de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres.` });
+      form.querySelector<HTMLInputElement>('#nova')?.focus();
+      return;
+    }
+    setErrors({ code: CODE_MESSAGES[result] });
+    setCode('');
+    field?.focus();
+  };
+
+  const resend = async () => {
+    setErrors({});
+    setCode('');
+    const sent = await requestPasswordReset(props.email);
+    setNotice(sent === 'limite' ? LIMIT_MESSAGE : 'Enviamos um novo código para o seu e-mail.');
+    field?.focus();
   };
 
   return (
     <form class="flex flex-col gap-6" novalidate onSubmit={submit}>
       <StepHeading title="Crie uma nova senha">
-        Use pelo menos 8 caracteres. Depois é só entrar com ela.
+        Se existir uma conta para <span class="font-medium text-foreground">{props.email}</span>,
+        você receberá um código de {CODE_LENGTH} dígitos em alguns minutos. Confira também a caixa
+        de spam.
       </StepHeading>
-      {/* Lets password managers save the new password under the right account. */}
-      <input type="text" autocomplete="username" value={props.email} readonly hidden />
       <div class="grid gap-5">
-        <div class="grid gap-2">
-          <Label for="nova">Nova senha</Label>
-          <PasswordInput
-            ref={field}
-            id="nova"
-            name="nova"
-            autocomplete="new-password"
-            aria-invalid={errors().password ? 'true' : undefined}
-            aria-describedby={errors().password ? 'nova-erro' : undefined}
-            required
-          />
-          <Show when={errors().password}>
-            <p id="nova-erro" class="text-sm text-destructive">
-              {errors().password}
-            </p>
-          </Show>
-        </div>
-        <div class="grid gap-2">
-          <Label for="confirmacao">Confirmar nova senha</Label>
-          <PasswordInput
-            id="confirmacao"
-            name="confirmacao"
-            autocomplete="new-password"
-            aria-invalid={errors().confirmation ? 'true' : undefined}
-            aria-describedby={errors().confirmation ? 'confirmacao-erro' : undefined}
-            required
-          />
-          <Show when={errors().confirmation}>
-            <p id="confirmacao-erro" class="text-sm text-destructive">
-              {errors().confirmation}
-            </p>
-          </Show>
-        </div>
+        <CodeField
+          ref={field}
+          id="codigo"
+          value={code()}
+          onValueChange={(value) => {
+            setCode(value);
+            setErrors((current) => ({ ...current, code: undefined }));
+          }}
+          error={errors().code}
+          notice={notice()}
+        />
+        <NewPasswordFields email={props.email} errors={errors()} />
       </div>
       <SubmitButton busy={submitting()} busyLabel="Salvando…">
         Salvar nova senha
       </SubmitButton>
-      <BackToSignIn />
+      <div class="grid gap-2">
+        <ResendButton class="w-full" onResend={resend} />
+        <Button type="button" variant="ghost" class="w-full" onClick={() => props.onChangeEmail()}>
+          Usar outro e-mail
+        </Button>
+      </div>
     </form>
   );
 }

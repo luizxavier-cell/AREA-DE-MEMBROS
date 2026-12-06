@@ -60,15 +60,6 @@ const dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Sao_Paulo',
 });
 
-const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
-  weekday: 'long',
-  day: '2-digit',
-  month: 'long',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'America/Sao_Paulo',
-});
-
 /** "2026-11-03" -> "03 de nov. de 2026" */
 export function formatDate(iso: string) {
   return dateFormat.format(new Date(iso));
@@ -77,11 +68,6 @@ export function formatDate(iso: string) {
 /** "2026-12-01" -> "1 de dez." — for tight spots such as a poster. */
 export function formatDayMonth(iso: string) {
   return dayMonthFormat.format(new Date(iso));
-}
-
-/** "2026-11-12T20:00:00-03:00" -> "quinta-feira, 12 de novembro às 20:00" */
-export function formatDateTime(iso: string) {
-  return dateTimeFormat.format(new Date(iso));
 }
 
 /** "2026-11-12T20:05:00-03:00" -> "20:05" */

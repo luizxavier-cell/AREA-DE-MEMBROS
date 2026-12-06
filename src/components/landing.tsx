@@ -138,16 +138,6 @@ export function Landing(props: LandingProps) {
                 title="Encontros ao vivo"
                 text="Aulas em grupo, com espaço para as suas perguntas."
               />
-              <Row
-                number={2}
-                title="Agenda no hub"
-                text="O próximo encontro aparece na plataforma, com um clique para pôr na sua agenda."
-              />
-              <Row
-                number={3}
-                title="Gravações disponíveis"
-                text="Perdeu o horário? O encontro fica gravado junto dos cursos."
-              />
             </ol>
           </div>
         </section>
@@ -298,10 +288,6 @@ const faqs = [
     question: 'Posso assistir pelo celular?',
     answer:
       'Sim. O hub abre no navegador do celular, do tablet e do computador, e o seu progresso acompanha você.',
-  },
-  {
-    question: 'E se eu perder uma Live?',
-    answer: 'A gravação fica disponível no hub, junto dos cursos.',
   },
 ];
 
