@@ -138,6 +138,24 @@ export const NoPixMade: Story = {
   },
 };
 
+/**
+ * The creator has no Pix key in their Mercado Pago account yet: the checkout
+ * says Pix is not available and offers no new try, only the way out.
+ */
+export const PixUnavailable: Story = {
+  name: 'Pix indisponível',
+  beforeEach: pixAs({ unavailable: true }),
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'O pagamento por Pix ainda não está disponível.',
+    );
+    await expect(canvas.getByText('Volte mais tarde para desbloquear os cursos.')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Entendi' }));
+    await expect(args.onOpenChange).toHaveBeenCalledWith(false);
+  },
+};
+
 /** The Pix expired while the checkout was open: a new one replaces it. */
 export const PixExpired: Story = {
   name: 'Pix expirado',

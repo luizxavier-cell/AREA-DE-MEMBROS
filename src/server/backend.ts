@@ -53,7 +53,7 @@ import type {
   NotificationSettings,
   Notifications,
   Offer,
-  PixCharge,
+  PixStart,
   PixStatus,
   Progress,
 } from '../lib/types';
@@ -264,13 +264,20 @@ export async function readOffer(): Promise<Offer | null> {
 }
 
 /**
- * Makes a Pix for the lifetime access, in the member's name: an order of
- * LIFETIME_MONTHS of the channel's subscription, as the API calls it. Null
- * when the API made none (Mercado Pago refused it, or the creator has no
- * payment account): the checkout offers to try again. Touches no query on
- * screen.
+ * The API's `code` for a creator whose Mercado Pago account has no Pix key
+ * (409): Mercado Pago will not charge for them until they register one.
  */
-export async function startPixPayment(): Promise<PixCharge | null> {
+const NO_PIX_KEY = 'seller_pix_key_missing';
+
+/**
+ * Makes a Pix for the lifetime access, in the member's name: an order of
+ * LIFETIME_MONTHS of the channel's subscription, as the API calls it.
+ * `indisponivel` while the creator has no Pix key to be paid with, which is
+ * theirs to fix; null when the API made none for any other reason (Mercado
+ * Pago refused it, or the creator has no payment account): the checkout
+ * offers to try again. Touches no query on screen.
+ */
+export async function startPixPayment(): Promise<PixStart> {
   try {
     const order = await api<ApiPixOrder>('/pix_orders', {
       method: 'POST',
@@ -285,6 +292,10 @@ export async function startPixPayment(): Promise<PixCharge | null> {
     return respond(toPixCharge(order), { revalidate: '' });
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
+    if ((error.body as { code?: string } | null)?.code === NO_PIX_KEY) {
+      console.warn('pix: the creator has no Pix key in Mercado Pago yet');
+      return respond('indisponivel', { revalidate: '' });
+    }
     console.error('pix: the API made no Pix', error.status, error.body);
     return respond(null, { revalidate: '' });
   }

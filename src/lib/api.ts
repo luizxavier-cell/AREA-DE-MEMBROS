@@ -26,7 +26,7 @@ import type {
   NotificationSettings,
   Notifications,
   Offer,
-  PixCharge,
+  PixStart,
   PixStatus,
 } from './types';
 
@@ -65,10 +65,11 @@ export const getOffer = query(async (): Promise<Offer | null> => {
 }, 'offer');
 
 /**
- * Makes a Pix that pays the offer, in the member's name. Null when the API
- * made none; the member can try again.
+ * Makes a Pix that pays the offer, in the member's name. `indisponivel`
+ * while the creator cannot be paid by Pix; null when the API made none, and
+ * the member can try again.
  */
-export async function startPixPayment(): Promise<PixCharge | null> {
+export async function startPixPayment(): Promise<PixStart> {
   'use server';
   return backend.startPixPayment();
 }

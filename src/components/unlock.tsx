@@ -20,7 +20,7 @@ import {
   startPixPayment,
 } from '../lib/api';
 import { platform } from '../lib/config';
-import type { HubMentor, PixCharge, PixStatus } from '../lib/types';
+import type { HubMentor, PixCharge, PixStart, PixStatus } from '../lib/types';
 import { cn, formatPrice } from '../lib/utils';
 import { Button, buttonVariants } from './ui/button';
 import { Dialog } from './ui/dialog';
@@ -142,9 +142,12 @@ export function UnlockDialog(props: UnlockDialogProps) {
 
 /**
  * Where the checkout stands: making the Pix, waiting for it to be paid,
- * paid, or with no Pix to pay (the API made none, or it expired).
+ * paid, or with no Pix to pay: the API made none (`falhou`), the creator
+ * cannot be paid by Pix yet (`indisponivel`), or it expired. Only
+ * `indisponivel` offers no new try: until the creator registers a Pix key,
+ * the API refuses every Pix it is asked for.
  */
-type Step = 'gerando' | 'aguardando' | 'pago' | 'falhou' | 'expirou';
+type Step = 'gerando' | 'aguardando' | 'pago' | 'falhou' | 'indisponivel' | 'expirou';
 
 function Checkout(props: { next?: string; onPaid: () => void; onDone: () => void }) {
   const offer = createMemo(() => getOffer());
@@ -165,7 +168,7 @@ function Checkout(props: { next?: string; onPaid: () => void; onDone: () => void
 
   async function make() {
     go('gerando');
-    let made: PixCharge | null = null;
+    let made: PixStart = null;
     try {
       made = await startPixPayment();
     } catch {
@@ -173,6 +176,7 @@ function Checkout(props: { next?: string; onPaid: () => void; onDone: () => void
     }
     if (!alive) return;
     if (!made) return go('falhou');
+    if (made === 'indisponivel') return go('indisponivel');
     current = made;
     holdPix(made);
     setCharge(made);
@@ -280,6 +284,14 @@ function Checkout(props: { next?: string; onPaid: () => void; onDone: () => void
                       onAction={make}
                     />
                   </Match>
+                  <Match when={step() === 'indisponivel'}>
+                    <NoPix
+                      text="O pagamento por Pix ainda não está disponível."
+                      hint="Volte mais tarde para desbloquear os cursos."
+                      action="Entendi"
+                      onAction={() => props.onDone()}
+                    />
+                  </Match>
                   <Match when={step() === 'expirou'}>
                     <NoPix text="Este Pix expirou." action="Gerar novo Pix" onAction={make} />
                   </Match>
@@ -347,13 +359,16 @@ function Waiting(props: ParentProps<{ class?: string }>) {
   );
 }
 
-/** No Pix to pay: why, and the way to a new one. */
-function NoPix(props: { text: string; action: string; onAction: () => void }) {
+/** No Pix to pay: why, what to do (`hint`), and the way on. */
+function NoPix(props: { text: string; hint?: string; action: string; onAction: () => void }) {
   return (
     <div class="flex flex-col items-center gap-3 py-4 text-center">
-      <p role="alert" class="text-sm font-medium">
-        {props.text}
-      </p>
+      <div role="alert" class="flex flex-col gap-1 text-sm">
+        <p class="font-medium">{props.text}</p>
+        <Show when={props.hint}>
+          <p class="text-muted-foreground">{props.hint}</p>
+        </Show>
+      </div>
       <Button variant="outline" onClick={() => props.onAction()}>
         {props.action}
       </Button>

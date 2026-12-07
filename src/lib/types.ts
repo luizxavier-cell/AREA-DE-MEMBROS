@@ -123,6 +123,14 @@ export type PixCharge = {
   totalCents: number;
 };
 
+/**
+ * What asking for a Pix came to: the Pix to pay; `indisponivel` while the
+ * creator cannot be paid by Pix (their Mercado Pago account has no Pix key
+ * yet), which trying again does not change; null when the API made none this
+ * time, and another try may.
+ */
+export type PixStart = PixCharge | 'indisponivel' | null;
+
 /** Where a Pix stands: waiting for the bank, paid, or no longer payable. */
 export type PixStatus = 'pendente' | 'pago' | 'expirado';
 

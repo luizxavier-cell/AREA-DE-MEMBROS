@@ -471,6 +471,31 @@ describe('lifetime access', () => {
     vi.restoreAllMocks();
   });
 
+  it('is indisponivel when the creator has no Pix key, so the member is not asked to try again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cookie = await signedInCookie();
+    answer = () =>
+      json(
+        {
+          message:
+            "the seller's Mercado Pago account has no Pix key yet, so it cannot be paid by Pix",
+          code: 'seller_pix_key_missing',
+        },
+        409,
+      );
+
+    const backend = await import('./backend');
+    const { result } = await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+      backend.startPixPayment(),
+    );
+
+    expect(result).toBe('indisponivel');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(error).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it('reads where a Pix stands', async () => {
     const cookie = await signedInCookie();
     const backend = await import('./backend');

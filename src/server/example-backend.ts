@@ -35,7 +35,7 @@ import type {
   NotificationSettings,
   Notifications,
   Offer,
-  PixCharge,
+  PixStart,
   PixStatus,
   Progress,
 } from '../lib/types';
@@ -359,6 +359,8 @@ export async function readOffer(): Promise<Offer | null> {
 export type ExamplePix = {
   /** The API makes no Pix. */
   fails?: boolean;
+  /** The creator cannot be paid by Pix: their Mercado Pago account has no Pix key. */
+  unavailable?: boolean;
   /** The Pix never comes: the checkout stays on "Gerando o Pix…". */
   stalls?: boolean;
   /**
@@ -383,10 +385,11 @@ const DEMO_PAID_AFTER_MS = 10_000;
  * A Pix with a code that pays nothing: its QR code is a drawing that reads
  * as no payment.
  */
-export async function startPixPayment(): Promise<PixCharge | null> {
+export async function startPixPayment(): Promise<PixStart> {
   if (pix.stalls) return new Promise<never>(() => {});
   await wait(800);
   if (pix.fails) return quiet(null);
+  if (pix.unavailable) return quiet('indisponivel');
   pixMadeAt = Date.now();
   const hex = crypto.randomUUID().replaceAll('-', '').slice(0, 16);
   return quiet({
