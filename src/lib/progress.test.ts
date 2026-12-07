@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { adjacentLessons, courseStats, resumeLesson } from './progress';
 import type { Course, Progress } from './types';
-import { formatClock, formatDuration, initials } from './utils';
+import { formatClock, formatDuration, greeting, initials } from './utils';
 
 const lesson = (id: string, durationSec = 60) => ({
   id,
@@ -102,6 +102,17 @@ describe('formatting', () => {
     expect(formatDuration(900)).toBe('15min');
     expect(formatDuration(5400)).toBe('1h 30min');
     expect(formatDuration(7200)).toBe('2h');
+  });
+
+  test('greeting by the hour in São Paulo', () => {
+    expect(greeting(Date.parse('2026-12-06T04:59:00-03:00'))).toBe('Boa noite');
+    expect(greeting(Date.parse('2026-12-06T05:00:00-03:00'))).toBe('Bom dia');
+    expect(greeting(Date.parse('2026-12-06T11:59:00-03:00'))).toBe('Bom dia');
+    expect(greeting(Date.parse('2026-12-06T12:00:00-03:00'))).toBe('Boa tarde');
+    expect(greeting(Date.parse('2026-12-06T17:59:00-03:00'))).toBe('Boa tarde');
+    expect(greeting(Date.parse('2026-12-06T18:00:00-03:00'))).toBe('Boa noite');
+    // Midnight in São Paulo, whatever the server's own zone.
+    expect(greeting(Date.parse('2026-12-07T03:00:00Z'))).toBe('Boa noite');
   });
 
   test('initials', () => {

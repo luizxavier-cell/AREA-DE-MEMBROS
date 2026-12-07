@@ -111,8 +111,9 @@ export const InicioTrilhasSemAulasCelular: Story = {
 };
 
 // A member with no course released yet: every course is locked (or on its
-// way). The billboard features a locked one and offers the lifetime access,
-// and the storefront, alone on the page, is a grid as wide as it.
+// way). One payment unlocks them all, so the billboard offers them together,
+// never one of them: every name, and a wall of their covers. The storefront,
+// alone on the page, is a grid as wide as it.
 const outsidePlan = () =>
   courses.map((course) =>
     course.access === 'liberado' ? { ...course, access: 'bloqueado' as const } : course,
@@ -127,16 +128,22 @@ const seedOutsidePlan = (next = outsidePlan()) => {
   };
 };
 
+const OFFER = 'Todos os cursos em um só acesso';
+
 export const InicioNadaLiberado: Story = {
   name: 'Início — nenhum curso liberado',
   args: { url: '/inicio' },
   beforeEach: () => seedOutsidePlan(),
   play: async ({ canvas }) => {
-    const first = outsidePlan().find((course) => course.access === 'bloqueado');
+    const locked = outsidePlan().filter((course) => course.access === 'bloqueado');
+    await expect(await canvas.findByRole('heading', { level: 1, name: OFFER })).toBeVisible();
+    await expect(canvas.getByText(`${locked.length} cursos`, { exact: false })).toBeVisible();
+    // Past four, the first three by name and the rest counted.
     await expect(
-      await canvas.findByRole('heading', { level: 1, name: first!.title }),
+      canvas.getByText(`mais ${locked.length - 3} cursos`, { exact: false }),
     ).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Desbloquear acesso' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Desbloquear todos os cursos' })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Mais informações' })).toBeNull();
     await expect(canvas.queryByRole('region', { name: /Meus cursos/ })).toBeNull();
     const store = canvas.getByRole('region', { name: 'Disponíveis para você' });
     await expect(within(store).getAllByRole('link')).toHaveLength(outsidePlan().length);
@@ -144,7 +151,7 @@ export const InicioNadaLiberado: Story = {
 };
 
 // As the API sends them: trails with their banners, locked. The billboard
-// offers the access, and leads to the course page for more.
+// names each of them and opens the checkout of them all.
 const lockedTrails = () =>
   courses
     .filter((course) => course.access === 'liberado')
@@ -154,17 +161,27 @@ const lockedTrails = () =>
 export const InicioNadaLiberadoBanners: Story = {
   name: 'Início — nenhum curso liberado, trilhas com banner',
   args: { url: '/inicio' },
-  beforeEach: () => seedOutsidePlan(lockedTrails()),
-  play: async ({ canvas }) => {
-    const [first] = lockedTrails();
-    await expect(
-      await canvas.findByRole('heading', { level: 1, name: first!.title }),
-    ).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Desbloquear acesso' })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: 'Mais informações' })).toHaveAttribute(
-      'href',
-      `/cursos/${first!.id}`,
-    );
+  // Opening the checkout makes a Pix the tab keeps: none before, none after.
+  beforeEach: () => {
+    holdPix(null);
+    const restore = seedOutsidePlan(lockedTrails());
+    return () => {
+      holdPix(null);
+      restore();
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    const billboard = (await canvas.findByRole('heading', { level: 1, name: OFFER })).closest(
+      'section',
+    )!;
+    for (const trail of lockedTrails()) {
+      await expect(within(billboard).getByText(trail.title)).toBeVisible();
+    }
+    await userEvent.click(canvas.getByRole('button', { name: 'Desbloquear todos os cursos' }));
+    const checkout = await canvas.findByRole('dialog', { name: 'Desbloquear todos os cursos' });
+    // The dialog fades in as it opens.
+    await waitFor(() => expect(checkout).toBeVisible());
+    await userEvent.keyboard('{Escape}');
   },
 };
 
@@ -173,6 +190,23 @@ export const InicioNadaLiberadoCelular: Story = {
   args: { url: '/inicio' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
   beforeEach: () => seedOutsidePlan(lockedTrails()),
+};
+
+// Only one course locked: the billboard features it, as there is nothing
+// else the access would open, and leads to its page for more.
+export const InicioUmCursoBloqueado: Story = {
+  name: 'Início — um curso bloqueado',
+  args: { url: '/inicio' },
+  beforeEach: () => seedOutsidePlan(lockedTrails().slice(0, 1)),
+  play: async ({ canvas }) => {
+    const [only] = lockedTrails();
+    await expect(await canvas.findByRole('heading', { level: 1, name: only!.title })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Desbloquear acesso' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Mais informações' })).toHaveAttribute(
+      'href',
+      `/cursos/${only!.id}`,
+    );
+  },
 };
 
 export const InicioSemCursos: Story = {

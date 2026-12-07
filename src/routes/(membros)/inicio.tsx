@@ -1,9 +1,15 @@
 import { Title } from '@solidjs/meta';
 import type { RouteDefinition } from '@solidjs/router';
-import { For, Show, createMemo } from 'solid-js';
+import { For, Match, Show, Switch, createMemo } from 'solid-js';
 import { Info, Layers, LockOpen, Play, RotateCcw } from 'lucide';
 
-import { Billboard, BillboardProgress, Eyebrow, billboardButton } from '../../components/billboard';
+import {
+  Billboard,
+  BillboardProgress,
+  Eyebrow,
+  OfferBillboard,
+  billboardButton,
+} from '../../components/billboard';
 import { CourseCard } from '../../components/course-card';
 import { Rail } from '../../components/rail';
 import { OfferNote, UnlockButton } from '../../components/unlock';
@@ -12,8 +18,8 @@ import { Empty } from '../../components/ui/misc';
 import { getCourses, getMember, getOffer, getProgress } from '../../lib/api';
 import { platform } from '../../lib/config';
 import { courseStats, type CourseStats, type CourseStatus } from '../../lib/progress';
-import type { Course } from '../../lib/types';
-import { formatDate, formatDuration, plural } from '../../lib/utils';
+import type { Course, Progress } from '../../lib/types';
+import { formatDate, formatDuration, greeting, plural } from '../../lib/utils';
 import { paths } from '../../router';
 
 export const route = {
@@ -48,10 +54,16 @@ export default function Home() {
 
   const storefront = createMemo(() => courses().filter((course) => course.access !== 'liberado'));
 
-  // The billboard: the course studied last, else one in progress, else the
-  // first not started, else the first released. With nothing released yet,
-  // the first locked course, which it offers the access to, else one on its
-  // way.
+  // With no course in the plan, what the lifetime access unlocks. With
+  // more than one, the billboard sells them together: featuring one of them
+  // would read as selling that one alone.
+  const locked = createMemo(() => storefront().filter((course) => course.access === 'bloqueado'));
+  const bundle = createMemo(() => enrolled().length === 0 && locked().length > 1);
+
+  // Otherwise the billboard features a course: the one studied last, else
+  // one in progress, else the first not started, else the first released.
+  // With nothing released yet, the only locked course, which it offers the
+  // access to, else one on its way.
   const featured = createMemo((): Entry | undefined => {
     const list = enrolled();
     if (list.length === 0) {
@@ -89,9 +101,14 @@ export default function Home() {
     <>
       <Title>{`Início · ${platform.name}`}</Title>
 
-      <Show when={featured()} fallback={<NoCourses />}>
-        {(entry) => <HomeBillboard entry={entry()} username={member().username} />}
-      </Show>
+      <Switch fallback={<NoCourses />}>
+        <Match when={bundle()}>
+          <HomeOffer courses={locked()} progress={progress()} username={member().username} />
+        </Match>
+        <Match when={featured()}>
+          {(entry) => <HomeBillboard entry={entry()} username={member().username} />}
+        </Match>
+      </Switch>
 
       <div class="flex flex-col gap-6 md:gap-8">
         <Show when={watching().length > 0}>
@@ -169,7 +186,7 @@ function HomeBillboard(props: { entry: Entry; username: string }) {
   const stats = () => props.entry.stats;
   const lessonCount = () => course().modules.reduce((n, module) => n + module.lessons.length, 0);
   const inPlan = () => course().access === 'liberado';
-  const greeting = () => {
+  const kicker = () => {
     if (course().access === 'em-breve') return 'Em breve';
     if (!inPlan()) return 'Em destaque';
     return stats().status === 'em-andamento' ? 'Continue de onde parou' : 'Bons estudos';
@@ -178,7 +195,7 @@ function HomeBillboard(props: { entry: Entry; username: string }) {
   return (
     <Billboard course={course()}>
       <Eyebrow>
-        Olá, @{props.username}! {greeting()}
+        Olá, @{props.username}! {kicker()}
       </Eyebrow>
       <div class="space-y-3">
         <h1 class="text-4xl font-bold tracking-tight text-balance md:text-5xl lg:text-6xl">
@@ -249,6 +266,82 @@ function HomeBillboard(props: { entry: Entry; username: string }) {
         </Show>
       </Show>
     </Billboard>
+  );
+}
+
+// "A, B e C", as a sentence in Portuguese says it.
+const listFormat = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+
+/** The most course names the offer spells out; past it, "e mais N cursos". */
+const NAMED = 4;
+
+/**
+ * The billboard while no course is in the member's plan and several are
+ * locked: one payment unlocks them all, so it offers them together, with
+ * what they hold in all and every name, beside the wall of their covers.
+ */
+function HomeOffer(props: { courses: Course[]; progress: Progress; username: string }) {
+  const stats = createMemo(() =>
+    props.courses.map((course) => courseStats(course, props.progress)),
+  );
+  const lessons = () => stats().reduce((sum, course) => sum + course.total, 0);
+  const duration = () => stats().reduce((sum, course) => sum + course.durationSec, 0);
+
+  // The names as one sentence, the courses' own in bold.
+  const names = createMemo(() => {
+    const titles = props.courses.map((course) => course.title);
+    const named = titles.length > NAMED ? titles.slice(0, NAMED - 1) : titles;
+    const rest = titles.length - named.length;
+    let element = 0;
+    return listFormat
+      .formatToParts(rest > 0 ? [...named, `mais ${plural(rest, 'curso', 'cursos')}`] : named)
+      .map((part) => ({
+        text: part.value,
+        title: part.type === 'element' && element++ < named.length,
+      }));
+  });
+
+  // Once paid, "Começar a assistir" opens the first course where it starts.
+  const next = () => {
+    const first = props.courses[0]!;
+    const resume = stats()[0]?.resume;
+    return resume
+      ? String(paths.cursos(first.id).aulas(resume.lesson.id))
+      : String(paths.cursos(first.id));
+  };
+
+  return (
+    <OfferBillboard courses={props.courses}>
+      <Eyebrow>
+        {greeting()}, @{props.username}!
+      </Eyebrow>
+      <div class="space-y-3">
+        {/* Beside the wall on desktops: a size smaller until 2xl gives it room. */}
+        <h1 class="text-4xl font-bold tracking-tight text-balance md:text-5xl 2xl:text-6xl">
+          Todos os cursos em um só acesso
+        </h1>
+        <p class="text-sm text-muted-foreground">
+          {plural(props.courses.length, 'curso', 'cursos')} ·{' '}
+          {lessons() === 0
+            ? 'Aulas em breve'
+            : `${plural(lessons(), 'aula', 'aulas')} · ${formatDuration(duration())}`}
+        </p>
+      </div>
+      <p class="text-base text-pretty text-foreground/85 md:text-lg">
+        Desbloqueie de uma vez{' '}
+        <For each={names()}>
+          {(part) =>
+            part.title ? <span class="font-semibold text-foreground">{part.text}</span> : part.text
+          }
+        </For>
+        .
+      </p>
+      <UnlockButton class={billboardButton.primary} next={next()}>
+        <Icon icon={LockOpen} />
+        Desbloquear todos os cursos
+      </UnlockButton>
+      <OfferNote />
+    </OfferBillboard>
   );
 }
 

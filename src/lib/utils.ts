@@ -75,6 +75,23 @@ export function formatTime(iso: string) {
   return timeFormat.format(new Date(iso));
 }
 
+const hourFormat = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric',
+  hourCycle: 'h23',
+  timeZone: 'America/Sao_Paulo',
+});
+
+/**
+ * "Bom dia" until noon (from 5h), "Boa tarde" until 18h, then "Boa noite",
+ * by the clock in the platform's time zone, so the server's page and the
+ * browser's say the same.
+ */
+export function greeting(now = Date.now()) {
+  const hour = Number(hourFormat.format(now));
+  if (hour >= 5 && hour < 12) return 'Bom dia';
+  return hour >= 12 && hour < 18 ? 'Boa tarde' : 'Boa noite';
+}
+
 /** Calendar day in the platform's time zone, e.g. "2026-11-12". */
 export function dayKey(date: string | number) {
   return dayKeyFormat.format(new Date(date));
