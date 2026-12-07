@@ -75,6 +75,17 @@ describe('mergeNotices', () => {
     const newer = { id: 'b', text: 'b', sentAt: '2026-11-02T10:00:00Z' };
     expect(mergeNotices([older, newer], [newer]).map((item) => item.id)).toEqual(['b', 'a']);
   });
+
+  it('keeps the copy in the later list, so a re-read replaces an expired URL', () => {
+    const sentAt = '2026-11-01T10:00:00Z';
+    const image = (url: string) => ({
+      id: 'a',
+      text: '',
+      sentAt,
+      attachment: { type: 'image' as const, url },
+    });
+    expect(mergeNotices([image('old')], [image('new')])[0].attachment?.url).toBe('new');
+  });
 });
 
 describe('cableUrl', () => {

@@ -145,7 +145,7 @@ export type Progress = {
 
 export type Faq = { question: string; answer: string };
 
-/** A picture, audio or video sent with a notice; `url` is signed for a few hours. */
+/** A picture, audio or video sent with a notice; `url` is signed for three hours. */
 export type NoticeAttachment = { type: 'image' | 'audio' | 'video'; url: string };
 
 /**

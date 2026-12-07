@@ -336,9 +336,23 @@ async function trailVideo(courseId: string, lessonId: string): Promise<ApiVideo 
   }
 }
 
-/** The lesson's playable URL (an HLS manifest, signed for a few hours); null when locked. */
+/**
+ * The lesson's playable URL: its HLS playlist, with a media token that ends
+ * three hours after the API signed it (src/lib/media.ts). Null when locked.
+ */
 export async function lessonVideoUrl(courseId: string, lessonId: string): Promise<string | null> {
   return (await trailVideo(courseId, lessonId))?.asset.play_url ?? null;
+}
+
+/**
+ * The same URL signed again, for a player whose token ended. Touches no
+ * query on screen: the player swaps the URL itself, where it stopped.
+ */
+export async function renewLessonVideoUrl(
+  courseId: string,
+  lessonId: string,
+): Promise<string | null> {
+  return respond(await lessonVideoUrl(courseId, lessonId), { revalidate: '' });
 }
 
 /**

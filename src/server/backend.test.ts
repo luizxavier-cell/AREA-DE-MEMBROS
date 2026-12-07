@@ -527,6 +527,31 @@ describe('lifetime access', () => {
   });
 });
 
+describe('renewLessonVideoUrl', () => {
+  it("signs the lesson's video again, as the member, and only for its own trail", async () => {
+    const cookie = await signedInCookie();
+    const backend = await import('./backend');
+    const renew = async (courseId: string) =>
+      (
+        await run(new Request('http://localhost/', { headers: { cookie } }), () =>
+          backend.renewLessonVideoUrl(courseId, 'v1'),
+        )
+      ).result;
+    const url = 'https://media.test/videos/a1/playlist.m3u8?scope=videos%2Fa1&exp=2&sig=y';
+
+    calls = [];
+    answer = () => json({ id: 'v1', trail_id: 't1', asset: { play_url: url } });
+    expect(await renew('t1')).toBe(url);
+    expect(calls[0].url.href).toBe('http://api.test/videos/v1');
+    expect(header(calls[0], 'authorization')).toBe('Bearer access-1');
+
+    expect(await renew('t2')).toBeNull();
+
+    answer = () => json({ message: 'not found' }, 404);
+    expect(await renew('t1')).toBeNull();
+  });
+});
+
 describe('ensureFreshTokens', () => {
   it('trades the refresh token when the access token is about to expire', async () => {
     const cookie = await signedInCookie();

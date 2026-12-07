@@ -22,7 +22,7 @@ function lesson(
   id: string,
   title: string,
   duration: string,
-  options: { kind?: LessonKind; summary?: string; materials?: Material[] } = {},
+  options: { kind?: LessonKind; summary?: string; materials?: Material[]; videoUrl?: string } = {},
 ): Lesson {
   return {
     id,
@@ -33,8 +33,15 @@ function lesson(
       options.summary ??
       'Nesta aula você vai entender o conceito na prática, com exemplos reais e um passo a passo para aplicar ainda hoje. Assista até o final: no encerramento há uma tarefa curta para fixar o conteúdo.',
     materials: options.materials,
+    videoUrl: options.videoUrl,
   };
 }
+
+/**
+ * A six-second HLS stream served from public/media/exemplo (a gradient, 1 s
+ * segments), so the example data can play a video without any service.
+ */
+export const exampleVideoUrl = '/media/exemplo/playlist.m3u8';
 
 const pdf = (name: string, size: string): Material => ({ name, format: 'PDF', size, href: '#' });
 const xlsx = (name: string, size: string): Material => ({ name, format: 'XLSX', size, href: '#' });
@@ -417,7 +424,10 @@ export const courses: Course[] = [
         id: 'estrutura',
         title: 'Estrutura do negócio',
         lessons: [
-          lesson('modelo-de-negocio', 'Modelo de negócio do criador', '18:20'),
+          // Locked, with a preview: the example backend signs it as a teaser.
+          lesson('modelo-de-negocio', 'Modelo de negócio do criador', '18:20', {
+            videoUrl: exampleVideoUrl,
+          }),
           lesson('funil', 'Funil de vendas simples', '21:05'),
         ],
       },

@@ -13,7 +13,7 @@ import {
   seedProgress,
 } from '../server/example-backend';
 import { platform } from '../lib/config';
-import { courses, member, mockAuth } from '../lib/mock-data';
+import { courses, exampleVideoUrl, member, mockAuth, notices } from '../lib/mock-data';
 import { Screen } from './screen';
 
 // Full screens of the members area, rendered by the real app at each URL.
@@ -440,6 +440,42 @@ export const Avisos: Story = {
     const [photo] = canvas.getAllByRole('img', { name: platform.creator.name });
     await waitFor(() => expect((photo as HTMLImageElement).naturalWidth).toBeGreaterThan(0));
     await waitFor(() => expect(canvas.getByRole('link', { name: 'Avisos' })).toBeVisible());
+  },
+};
+
+// A video the Creator sent: an HLS playlist, played by the lessons' player
+// so it plays in any browser.
+export const AvisosComVideo: Story = {
+  name: 'Avisos — com vídeo',
+  args: { url: '/avisos' },
+  beforeEach: () => {
+    seedNotices([
+      {
+        id: 'aviso-video',
+        text: 'Um recado rápido sobre a mentoria de hoje.',
+        sentAt: '2026-11-19T09:00:00-03:00',
+        attachment: { type: 'video', url: exampleVideoUrl },
+      },
+      ...notices,
+    ]);
+    return () => seedNotices();
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(
+      await canvas.findByText('Um recado rápido sobre a mentoria de hoje.'),
+    ).toBeVisible();
+    // The skin's play button is in its shadow root: the media element is played directly.
+    const media = await waitFor(
+      () => {
+        const found = canvasElement.querySelector<HTMLVideoElement>('hlsjs-video');
+        expect(found).not.toBeNull();
+        return found!;
+      },
+      { timeout: 10_000 },
+    );
+    media.muted = true;
+    await waitFor(() => media.play(), { timeout: 10_000 });
+    await waitFor(() => expect(media.currentTime).toBeGreaterThan(0.5), { timeout: 10_000 });
   },
 };
 

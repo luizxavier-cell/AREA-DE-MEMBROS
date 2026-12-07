@@ -42,9 +42,11 @@ import {
   getLessonVideoUrl,
   getProgress,
   recordLessonVisit,
+  renewLessonVideoUrl,
   setLessonCompleted,
 } from '../../../../../lib/api';
 import { platform } from '../../../../../lib/config';
+import { mediaUrlTeaserMs } from '../../../../../lib/media';
 import {
   adjacentLessons,
   courseStats,
@@ -196,14 +198,10 @@ function Lesson(props: { course: Course; lessonId: string; progress: ProgressDat
       <Match when={!ref()}>
         <PlayerMessage title="Aula não encontrada" courseId={props.course.id} />
       </Match>
-      <Match when={props.course.access === 'bloqueado'}>
-        <PlayerMessage
-          title="Aula bloqueada"
-          description="Desbloqueie o acesso vitalício para assistir a esta e a todas as outras aulas."
-          courseId={props.course.id}
-          locked
-          unlock={String(paths.cursos(props.course.id).aulas(props.lessonId))}
-        />
+      <Match when={props.course.access === 'bloqueado' && ref()}>
+        {(current) => (
+          <LockedLesson course={props.course} current={current()} progress={props.progress} />
+        )}
       </Match>
       <Match when={props.course.access !== 'liberado'}>
         <PlayerMessage
@@ -232,7 +230,42 @@ function Lesson(props: { course: Course; lessonId: string; progress: ProgressDat
   );
 }
 
-function LessonView(props: { course: Course; current: LessonRef; progress: ProgressData }) {
+/**
+ * A lesson of a locked course: its preview when the creator left one (the API
+ * then signs a teaser URL, with the free seconds in it), or the way in.
+ */
+function LockedLesson(props: { course: Course; current: LessonRef; progress: ProgressData }) {
+  const videoUrl = createMemo(() => getLessonVideoUrl(props.course.id, props.current.lesson.id));
+  const isPreview = () => {
+    const url = videoUrl();
+    return url !== null && mediaUrlTeaserMs(url) !== undefined;
+  };
+
+  return (
+    <Show
+      when={isPreview()}
+      fallback={
+        <PlayerMessage
+          title="Aula bloqueada"
+          description="Desbloqueie o acesso vitalício para assistir a esta e a todas as outras aulas."
+          courseId={props.course.id}
+          locked
+          unlock={String(paths.cursos(props.course.id).aulas(props.current.lesson.id))}
+        />
+      }
+    >
+      <LessonView course={props.course} current={props.current} progress={props.progress} preview />
+    </Show>
+  );
+}
+
+function LessonView(props: {
+  course: Course;
+  current: LessonRef;
+  progress: ProgressData;
+  /** The member watches the creator's free seconds, and is offered the way in. */
+  preview?: boolean;
+}) {
   const lesson = () => props.current.lesson;
   const key = () => lessonKey(props.course.id, lesson().id);
   const done = createMemo(() => props.progress.completed.includes(key()));
@@ -249,6 +282,7 @@ function LessonView(props: { course: Course; current: LessonRef; progress: Progr
       <VideoPlayer
         course={props.course}
         lesson={{ ...lesson(), videoUrl: videoUrl() ?? undefined }}
+        renewVideoUrl={() => renewLessonVideoUrl(props.course.id, lesson().id)}
       />
 
       <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -257,30 +291,41 @@ function LessonView(props: { course: Course; current: LessonRef; progress: Progr
             {props.current.module.title} · Aula {props.current.index + 1} de {total()} ·{' '}
             {formatClock(lesson().durationSec)}
             <Show when={lesson().kind !== 'video'}> · {lessonKindLabel[lesson().kind]}</Show>
+            <Show when={props.preview}> · Prévia gratuita</Show>
           </p>
           <h1 class="text-2xl font-semibold tracking-tight text-balance md:text-3xl">
             {lesson().title}
           </h1>
         </div>
-        <Button
-          variant={done() ? 'outline' : 'default'}
-          class="shrink-0"
-          aria-pressed={done() ? 'true' : 'false'}
-          onClick={() => void setLessonCompleted(props.course.id, lesson().id, !done())}
+        <Show
+          when={!props.preview}
+          fallback={
+            <UnlockButton
+              class={cn(buttonVariants(), 'shrink-0')}
+              next={lessonHref(props.current)}
+            />
+          }
         >
-          <Show
-            when={done()}
-            fallback={
-              <>
-                <Icon icon={Check} />
-                Marcar como concluída
-              </>
-            }
+          <Button
+            variant={done() ? 'outline' : 'default'}
+            class="shrink-0"
+            aria-pressed={done() ? 'true' : 'false'}
+            onClick={() => void setLessonCompleted(props.course.id, lesson().id, !done())}
           >
-            <Icon icon={CircleCheck} class="text-success" />
-            Concluída
-          </Show>
-        </Button>
+            <Show
+              when={done()}
+              fallback={
+                <>
+                  <Icon icon={Check} />
+                  Marcar como concluída
+                </>
+              }
+            >
+              <Icon icon={CircleCheck} class="text-success" />
+              Concluída
+            </Show>
+          </Button>
+        </Show>
       </div>
 
       <Tabs defaultValue="visao-geral">

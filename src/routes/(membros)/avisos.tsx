@@ -3,12 +3,14 @@ import { revalidate, type RouteDefinition } from '@solidjs/router';
 import { For, Match, Show, Switch, createMemo, createSignal, onSettled } from 'solid-js';
 import { Megaphone } from 'lucide';
 
+import { HlsVideo } from '../../components/hls-video';
 import { PageHeader } from '../../components/site-header';
 import { Icon } from '../../components/ui/icon';
 import { Avatar, Empty } from '../../components/ui/misc';
 import { getCreatorPhoto, getNotices, getNoticesTicket, markNoticesRead } from '../../lib/api';
 import { platform } from '../../lib/config';
 import { connectLiveNotices } from '../../lib/live-notices';
+import { MEDIA_RENEWAL_INTERVAL_MS, isMediaUrlExpired } from '../../lib/media';
 import { fromBroadcast, mergeNotices } from '../../lib/notices';
 import type { Notice } from '../../lib/types';
 import { formatDay, formatTime } from '../../lib/utils';
@@ -30,8 +32,19 @@ export default function NoticesPage() {
   const loaded = createMemo(() => getNotices());
   const photo = createMemo(() => getCreatorPhoto());
   const [arrived, setArrived] = createSignal<Notice[]>([]);
-  const notices = createMemo(() => mergeNotices(loaded(), arrived()));
+  // What the API answers last wins: a re-read brings attachments signed again.
+  const notices = createMemo(() => mergeNotices(arrived(), loaded()));
   const creator = platform.creator;
+
+  // An attachment's URL ends three hours after the API signed it, and the
+  // media Worker refuses it from then on: one that fails past then has the
+  // notices read again, which signs every URL anew.
+  let renewedAt = 0;
+  const renewIfExpired = (url: string) => {
+    if (!isMediaUrlExpired(url) || Date.now() - renewedAt < MEDIA_RENEWAL_INTERVAL_MS) return;
+    renewedAt = Date.now();
+    void revalidate(getNotices.key);
+  };
 
   onSettled(() => {
     void markNoticesRead();
@@ -89,7 +102,7 @@ export default function NoticesPage() {
                         {notice.text}
                       </p>
                     </Show>
-                    <NoticeMedia notice={notice} />
+                    <NoticeMedia notice={notice} onFailed={renewIfExpired} />
                   </article>
                 </li>
               )}
@@ -101,8 +114,11 @@ export default function NoticesPage() {
   );
 }
 
-/** What a notice brings besides its words: a GIF, a picture, an audio or a video. */
-function NoticeMedia(props: { notice: Notice }) {
+/**
+ * What a notice brings besides its words: a GIF, a picture, an audio or a
+ * video. `onFailed` hears of an attachment that did not load, with its URL.
+ */
+function NoticeMedia(props: { notice: Notice; onFailed: (url: string) => void }) {
   const media = 'mt-3 max-h-96 max-w-full rounded-lg';
   return (
     <Switch>
@@ -118,23 +134,28 @@ function NoticeMedia(props: { notice: Notice }) {
                 alt={`Imagem enviada por ${platform.creator.name}`}
                 loading="lazy"
                 class={media}
+                onError={() => props.onFailed(attachment().url)}
               />
             </Match>
             <Match when={attachment().type === 'audio'}>
-              <audio controls preload="none" src={attachment().url} class="mt-3 w-full">
+              <audio
+                controls
+                preload="none"
+                src={attachment().url}
+                class="mt-3 w-full"
+                onError={() => props.onFailed(attachment().url)}
+              >
                 <track kind="captions" />
               </audio>
             </Match>
             <Match when={attachment().type === 'video'}>
-              <video
-                controls
-                playsinline
-                preload="metadata"
-                src={attachment().url}
-                class={`${media} w-full bg-black`}
-              >
-                <track kind="captions" />
-              </video>
+              {/* An HLS playlist, like a lesson's: the same player plays it in any browser. */}
+              <div class="relative mt-3 aspect-video w-full overflow-hidden rounded-lg bg-black">
+                <HlsVideo
+                  src={attachment().url}
+                  onExpired={() => props.onFailed(attachment().url)}
+                />
+              </div>
             </Match>
           </Switch>
         )}

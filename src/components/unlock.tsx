@@ -14,6 +14,7 @@ import { Check, CircleCheck, Copy, LoaderCircle, LockOpen, QrCode } from 'lucide
 import {
   getCourse,
   getCourses,
+  getLessonVideoUrl,
   getOffer,
   getProgress,
   readPixPayment,
@@ -126,7 +127,8 @@ export function UnlockDialog(props: UnlockDialogProps) {
   const change = (open: boolean) => {
     if (!open && paid) {
       paid = false;
-      void revalidate([getCourses.key, getCourse.key, getProgress.key]);
+      // A lesson whose preview was playing is signed whole now.
+      void revalidate([getCourses.key, getCourse.key, getProgress.key, getLessonVideoUrl.key]);
     }
     props.onOpenChange(open);
   };

@@ -85,7 +85,7 @@ export async function readPixPayment(code: string): Promise<PixStatus | null> {
 }
 
 /**
- * The lesson's playable URL (HLS), signed by the API for a few hours, so it
+ * The lesson's playable URL (HLS), signed by the API for three hours, so it
  * is read when the lesson opens rather than with the course. Null when the
  * member has no access to it.
  */
@@ -96,6 +96,18 @@ export const getLessonVideoUrl = query(
   },
   'lesson-video-url',
 );
+
+/**
+ * The lesson's URL signed again, for the player whose token ended (the media
+ * Worker then answers 410). Touches no query: the player keeps the new URL.
+ */
+export async function renewLessonVideoUrl(
+  courseId: string,
+  lessonId: string,
+): Promise<string | null> {
+  'use server';
+  return backend.renewLessonVideoUrl(courseId, lessonId);
+}
 
 /**
  * The creator's profile photo: the CreatorChannel's own, so one the creator

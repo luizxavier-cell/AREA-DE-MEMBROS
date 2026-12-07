@@ -81,7 +81,10 @@ export function fromBroadcast(message: ApiMessageBroadcast): Notice | null {
   });
 }
 
-/** What was loaded and what arrived since, one notice per id, newest first. */
+/**
+ * What was loaded and what arrived since, one notice per id, newest first.
+ * Of two copies of a notice, the one in the later list is kept.
+ */
 export function mergeNotices(...lists: Notice[][]): Notice[] {
   const byId = new Map<string, Notice>();
   for (const list of lists) for (const item of list) byId.set(item.id, item);

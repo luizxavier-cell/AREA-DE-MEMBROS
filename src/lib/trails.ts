@@ -90,9 +90,11 @@ function hash(id: string) {
 
 /**
  * One size of a banner, beside the others in its folder: `…/<uuid>/s.jpg`,
- * 120×90, up to BANNER_FILE. A signed URL (with a query) is left as it is.
+ * 160×90, up to BANNER_FILE. A trail's banner is public (`public/trails/…`);
+ * were one signed, its token opens the whole folder (src/lib/media.ts), so
+ * the query stays as it is.
  */
-const BANNER_SIZE = /\/(?:s|m|g|xg|xxg)\.jpg$/;
+const BANNER_SIZE = /\/(?:s|m|g|xg|xxg)\.jpg(?=\?|$)/;
 
 /**
  * The trail's cover: its banner_asset. A listing (the feed) names the image
@@ -122,7 +124,7 @@ export function toLesson(video: ApiVideo): Lesson {
     durationSec: Math.round((video.asset.duration_in_milliseconds ?? 0) / 1000),
     summary: video.description ?? '',
     // A listing carries no playable URL: the lesson page asks for it
-    // (`GET /videos/:id`), signed for a few hours.
+    // (`GET /videos/:id`), signed for three hours.
     videoUrl: video.asset.play_url ?? undefined,
   };
 }
